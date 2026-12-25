@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kmada — preço certo e orçamentos em PDF para quem vende impressão 3D</title>
+<meta name="description" content="Programa para Windows que calcula o preço das suas peças impressas em 3D, gera orçamentos em PDF e organiza clientes e pedidos. Teste grátis por 7 dias.">
+<meta property="og:title" content="Kmada — preço certo para impressão 3D">
+<meta property="og:description" content="Calcule o preço certo, mande orçamentos em PDF e organize seus pedidos. Teste grátis por 7 dias.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.png">
+<style>
+:root{--vermelho:#B63A28;--vinho:#70201E;--brasa:#CA613A;--ambar:#DE8E49;--aco:#2B2727;--osso:#F6F1EA;--borda:#e1d8cc;--texto:#2B2727;--suave:#6b625a}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:system-ui,"Segoe UI",Roboto,Arial,sans-serif;color:var(--texto);background:var(--osso);line-height:1.55;font-size:17px}
+a{color:var(--vermelho)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+header.topo{background:var(--aco);color:#fff}
+.topo .barra{display:flex;align-items:center;justify-content:space-between;padding:14px 0}
+.topo .marca{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:.3px;color:#fff;text-decoration:none}
+.topo .marca img{height:38px}
+.topo nav a{color:#e9dfd3;text-decoration:none;margin-left:20px;font-size:15px}
+.topo nav a:hover{color:#fff}
+.hero{background:radial-gradient(1000px 420px at 80% 10%,#4a2a24 0%,var(--aco) 62%);color:#fff;padding:44px 0 64px}
+.hero .grade{display:grid;grid-template-columns:1.15fr .85fr;gap:32px;align-items:center}
+.hero h1{font-size:40px;line-height:1.12;margin:0 0 14px}
+.hero h1 em{font-style:normal;color:var(--ambar)}
+.hero p.sub{font-size:19px;color:#eadfd2;margin:0 0 24px;max-width:560px}
+.hero .logo{width:100%;max-width:400px;justify-self:center;filter:drop-shadow(0 10px 30px rgba(0,0,0,.45))}
+.botoes{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-block;padding:14px 24px;border-radius:12px;font-weight:700;text-decoration:none;font-size:17px;border:2px solid transparent;text-align:center}
+.btn.principal{background:var(--vermelho);color:#fff}.btn.principal:hover{background:var(--brasa)}
+.btn.contorno{border-color:#cdbfae;color:#fff}.btn.contorno:hover{background:rgba(255,255,255,.1)}
+.btn.escuro{background:var(--aco);color:#fff}.btn.escuro:hover{background:#463f3f}
+.nota{font-size:14px;color:#d7c9b9;margin-top:12px}
+section{padding:56px 0}
+h2{font-size:30px;line-height:1.2;margin:0 0 8px;color:var(--vinho)}
+.lead{color:var(--suave);margin:0 0 28px;max-width:680px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.card{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:20px}
+.card h3{margin:0 0 6px;font-size:18px;color:var(--aco)}
+.card p{margin:0;color:var(--suave);font-size:15.5px}
+.card .ic{font-size:26px;margin-bottom:6px}
+.faixa{background:#fff;border-top:1px solid var(--borda);border-bottom:1px solid var(--borda)}
+.planos{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;align-items:stretch}
+.plano{background:#fff;border:1px solid var(--borda);border-radius:16px;padding:24px;display:flex;flex-direction:column}
+.plano.dest{border:2px solid var(--vermelho);box-shadow:0 8px 26px rgba(182,58,40,.14);position:relative}
+.plano .etq{position:absolute;top:-13px;left:20px;background:var(--vermelho);color:#fff;font-size:12.5px;font-weight:700;padding:4px 12px;border-radius:999px}
+.plano h3{margin:0;font-size:22px;color:var(--aco)}
+.preco{font-size:34px;font-weight:800;color:var(--vinho);margin:8px 0 2px}
+.preco small{font-size:15px;font-weight:500;color:var(--suave)}
+.plano ul{padding-left:20px;margin:14px 0 20px;color:#443d3a;font-size:15.5px;flex:1}
+.plano li{margin:5px 0}
+.plano .btn{width:100%}
+.passos{counter-reset:p;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:0;padding:0;list-style:none}
+.passos li{counter-increment:p;background:#fff;border:1px solid var(--borda);border-radius:14px;padding:18px 18px 18px 58px;position:relative;font-size:16px}
+.passos li:before{content:counter(p);position:absolute;left:16px;top:16px;width:30px;height:30px;border-radius:50%;background:var(--brasa);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+details{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:14px 18px;margin:10px 0}
+summary{cursor:pointer;font-weight:700;color:var(--aco)}
+details p{margin:10px 0 2px;color:#4d4642;font-size:16px}
+footer{background:var(--aco);color:#d7c9b9;padding:30px 0;font-size:14.5px}
+footer a{color:#f1c9a8}
+.priv{font-size:14px;color:var(--suave);max-width:760px}
+@media(max-width:760px){.hero .grade{grid-template-columns:1fr}.hero h1{font-size:31px}.hero .logo{max-width:260px;order:-1}.topo nav a{margin-left:12px;font-size:14px}body{font-size:16.5px}}
+</style>
+</head>
+<body>
+
+<header class="topo"><div class="wrap barra">
+  <a class="marca" href="#"><img src="kmada-k.png" alt="">Kmada</a>
+  <nav><a href="#como">Como funciona</a><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a></nav>
+</div></header>
+
+<div class="hero"><div class="wrap grade">
+  <div>
+    <h1>Descubra o <em>preço certo</em> das suas peças impressas em 3D.</h1>
+    <p class="sub">O Kmada calcula custo e preço de venda, gera orçamentos em PDF e organiza seus clientes e pedidos. Tudo no seu computador com Windows.</p>
+    <div class="botoes">
+      <a class="btn principal" href="__LINK_DEMO__">Baixar o Demo grátis</a>
+      <a class="btn contorno" href="#planos">Ver os planos</a>
+    </div>
+    <div class="nota">Teste grátis por 7 dias. Sem cartão. Para Windows.</div>
+  </div>
+  <img class="logo" src="kmada-logo.png" alt="Kmada">
+</div></div>
+
+<section id="como"><div class="wrap">
+  <h2>Feito para quem vende o que imprime</h2>
+  <p class="lead">Chega de chutar o preço ou esquecer um custo. Você cadastra o filamento, a máquina e a energia uma vez, e o Kmada faz a conta de cada peça.</p>
+  <div class="cards">
+    <div class="card"><div class="ic">🧮</div><h3>Preço calculado</h3><p>Filamento, energia, tempo de máquina, desgaste e a sua margem entram na conta. Se um custo mudar, o programa avisa para você reajustar os preços.</p></div>
+    <div class="card"><div class="ic">📄</div><h3>Orçamento em PDF</h3><p>Monte o orçamento com os seus produtos e mande para o cliente em PDF, com a sua identificação.</p></div>
+    <div class="card"><div class="ic">📦</div><h3>Clientes e pedidos</h3><p>Guarde o histórico de cada cliente, acompanhe os pedidos em produção e controle o seu estoque de filamento.</p></div>
+    <div class="card"><div class="ic">💰</div><h3>Gestão de vendas (Premium)</h3><p>Recebimentos, despesas, lucro real do mês, meta e limite do MEI, cobrança com mensagens prontas e quadro de pedidos.</p></div>
+  </div>
+</div></section>
+
+<div class="faixa"><section><div class="wrap">
+  <h2>Comece em 3 passos</h2>
+  <p class="lead">Do download ao primeiro orçamento em poucos minutos.</p>
+  <ol class="passos">
+    <li><strong>Baixe o Demo</strong> e abra o arquivo no Windows. Informe seu nome e e-mail: a sua chave de teste chega no e-mail.</li>
+    <li><strong>Cadastre um produto</strong> e veja o preço calculado. O programa tem um assistente que guia a primeira vez.</li>
+    <li><strong>Gostou?</strong> Escolha um plano. Sua chave continua a mesma e o programa libera o plano na hora.</li>
+  </ol>
+  <div class="botoes" style="margin-top:24px"><a class="btn principal" href="__LINK_DEMO__">Baixar o Demo grátis</a></div>
+</div></section></div>
+
+<section id="planos"><div class="wrap">
+  <h2>Planos</h2>
+  <p class="lead">Assinatura mensal. Sem fidelidade: você pode cancelar quando quiser, pela Hotmart.</p>
+  <div class="planos">
+    <div class="plano"><h3>Demo</h3><div class="preco">Grátis <small>por 7 dias</small></div>
+      <ul><li>Todos os recursos do Premium, para conhecer</li><li>Até 1 orçamento e 5 produtos</li><li>PDF com a marca Kmada</li></ul>
+      <a class="btn escuro" href="__LINK_DEMO__">Baixar o Demo</a></div>
+    <div class="plano"><h3>Básico</h3><div class="preco">R$ 12,90 <small>por mês</small></div>
+      <ul><li>Calcular e orçar: produtos e custos sem limite</li><li>Orçamentos em PDF (com a marca Kmada)</li><li>Clientes, pedidos, filamento e painel básico</li></ul>
+      <a class="btn escuro" href="__LINK_BASICO__">Assinar o Básico</a></div>
+    <div class="plano dest"><span class="etq">Mais completo</span><h3>Premium</h3><div class="preco">R$ 19,90 <small>por mês</small></div>
+      <ul><li>Tudo do Básico</li><li>Gestão de vendas: recebimentos, despesas, lucro real, metas e cobrança</li><li>Clientes avançados e quadro de pedidos</li><li>PDF sem a marca Kmada (você escolhe)</li></ul>
+      <a class="btn principal" href="__LINK_PREMIUM__">Assinar o Premium</a></div>
+  </div>
+  <p class="priv" style="margin-top:18px">O pagamento é feito na Hotmart, em ambiente seguro. Depois da compra, a sua chave chega por e-mail em alguns minutos, com o link para baixar o programa.</p>
+</div></section>
+
+<div class="faixa"><section id="duvidas"><div class="wrap">
+  <h2>Dúvidas frequentes</h2>
+  <details><summary>Como funciona o teste grátis?</summary><p>Você baixa o programa, informa nome e e-mail e usa por 7 dias, com limite de 1 orçamento e 5 produtos. Não precisa de cartão. Quando o teste acabar, o programa continua abrindo só para consulta e exportação dos seus dados.</p></details>
+  <details><summary>Preciso de internet?</summary><p>O programa funciona no seu computador e seus dados ficam nele. A internet é usada para ativar a licença e conferi-la de tempos em tempos (a cada 14 dias, no máximo, sem conexão).</p></details>
+  <details><summary>Em quantos computadores posso usar?</summary><p>A chave vale para até 2 computadores ao mesmo tempo. Dá para liberar um computador e usar em outro.</p></details>
+  <details><summary>Funciona em Mac ou celular?</summary><p>Por enquanto, só no Windows.</p></details>
+  <details><summary>O Windows mostrou um aviso azul ao abrir. É seguro?</summary><p>O programa é novo e ainda não tem certificado digital pago, então o Windows mostra o aviso "O Windows protegeu seu PC". Clique em <strong>Mais informações</strong> e depois em <strong>Executar assim mesmo</strong>.</p></details>
+  <details><summary>Posso mudar de plano depois?</summary><p>Pode. Dentro do programa há o botão para assinar ou mudar de plano. Use o mesmo e-mail da sua licença e o plano é liberado na mesma chave. Não é preciso instalar de novo.</p></details>
+  <details><summary>E se eu cancelar a assinatura?</summary><p>Você continua com acesso até o fim do período já pago. Depois disso, o programa abre só para consulta e exportação. Seus dados continuam com você.</p></details>
+  <details><summary>Como falo com o suporte?</summary><p>Pelo Instagram <a href="https://www.instagram.com/kmada.app/">@kmada.app</a> ou respondendo o e-mail que traz a sua chave.</p></details>
+  <p class="priv" style="margin-top:18px"><strong>Privacidade:</strong> para o teste grátis pedimos seu nome e e-mail, usados para enviar a chave de licença e, depois do teste, uma única mensagem perguntando como foi a sua experiência. Não enviamos propaganda nem passamos seus dados a terceiros. Os dados que você cadastra no programa (clientes, produtos, pedidos) ficam no seu computador.</p>
+</div></section></div>
+
+<footer><div class="wrap">
+  <strong style="color:#fff">Kmada</strong> por Taranto3D · <a href="https://www.instagram.com/kmada.app/">@kmada.app</a><br>
+  © 2026 Taranto3D. Todos os direitos reservados.
+</div></footer>
+</body>
+</html>
