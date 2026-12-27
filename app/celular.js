@@ -33,11 +33,31 @@
   setInterval(celularVerificarPlano, 1500);
   window.celularVerificarPlano = celularVerificarPlano;
 
+  // ---------- celular novo: antes de configurar do zero, oferece puxar os dados do computador pela nuvem
+  let boasVindasFeito = false, boasVindas = null;
+  function celularBoasVindas() {
+    if (boasVindasFeito || gate || typeof state === 'undefined' || typeof planoAtual !== 'function') return;
+    const onb = document.getElementById('onboarding'); if (!onb || onb.hidden) return;
+    if (localCfg && localCfg.nuvem && localCfg.nuvem.chave) { boasVindasFeito = true; return; }
+    let p = null; try { p = planoAtual(); } catch (e) { return; }
+    if (!p || p.nivel !== 'premium' || p.somenteLeitura) return;
+    boasVindasFeito = true;
+    boasVindas = document.createElement('div'); boasVindas.className = 'celular-gate celular-boas'; boasVindas.style.zIndex = '200'; boasVindas.setAttribute('role', 'dialog');
+    boasVindas.innerHTML = `<div class="celular-gate-card"><h2>Você já usa o Kmada no <span data-pc>computador</span>?</h2>
+      <p>Então não precisa configurar nada aqui: puxe seus produtos, clientes, orçamentos e configurações da nuvem com a <strong>senha de sincronização</strong> que você criou no <span data-pc>computador</span>.</p>
+      <p class="hint">Ainda não ligou a sincronização no <span data-pc>computador</span>? Faça isso lá primeiro (Configurações &gt; Sincronização na nuvem) e volte aqui.</p>
+      <div class="celular-gate-botoes"><button type="button" class="primary-btn" id="celular-boas-puxar">Puxar meus dados da nuvem</button><button type="button" class="ghost-btn" id="celular-boas-zero">Começar do zero</button></div></div>`;
+    document.body.appendChild(boasVindas);
+    boasVindas.querySelector('#celular-boas-zero').addEventListener('click', () => { boasVindas.remove(); boasVindas = null; });
+    boasVindas.querySelector('#celular-boas-puxar').addEventListener('click', () => { boasVindas.remove(); boasVindas = null; if (typeof nuvemAbrirLigar === 'function') nuvemAbrirLigar(); });
+  }
+  setInterval(celularBoasVindas, 1200);
+
 
   // ---------- no celular o texto fala "celular", não "computador" (os textos da nuvem foram escritos para o computador)
   function trocaTexto(raiz) {
     const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT); let n; const lista = [];
-    while ((n = w.nextNode())) if (/computador/i.test(n.nodeValue)) lista.push(n);
+    while ((n = w.nextNode())) if (/computador/i.test(n.nodeValue) && !(n.parentElement && n.parentElement.closest('[data-pc]'))) lista.push(n);
     lista.forEach((t) => { t.nodeValue = t.nodeValue.replace(/computador/g, 'celular').replace(/Computador/g, 'Celular'); });
   }
   let _tt = 0;

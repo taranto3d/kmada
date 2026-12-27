@@ -300,6 +300,24 @@ function nuvemFotosUsadas() {
   if (state.orcamentoConfig && state.orcamentoConfig.logo) s.add(state.orcamentoConfig.logo);
   return [...s].filter((n) => /^[A-Za-z0-9_.-]{1,100}$/.test(n));
 }
+// Foto grande demais para a nuvem: manda uma cópia reduzida (mesmo formato e mesmo nome); o arquivo original continua intacto neste aparelho.
+async function nuvemReduzirFoto(bytes, nome) {
+  try {
+    const ext = (nome.split('.').pop() || '').toLowerCase();
+    const tipo = ext === 'png' ? 'image/png' : (ext === 'jpg' || ext === 'jpeg') ? 'image/jpeg' : ext === 'webp' ? 'image/webp' : '';
+    if (!tipo) return null;
+    const bmp = await createImageBitmap(new Blob([bytes], { type: tipo }));
+    let esc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    for (let i = 0; i < 8; i++) {
+      const w = Math.max(16, Math.round(bmp.width * esc)), h = Math.max(16, Math.round(bmp.height * esc));
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(bmp, 0, 0, w, h);
+      const blob = await new Promise((r) => cv.toBlob(r, tipo, 0.82));
+      if (blob && blob.size <= NUVEM_LIM_FOTO) return new Uint8Array(await blob.arrayBuffer());
+      esc *= 0.75;
+    }
+  } catch (e) { /* sem como reduzir */ }
+  return null;
+}
 async function nuvemSincronizarFotos() {
   const usadas = nuvemFotosUsadas();
   if (!usadas.length) return { subiu: 0, desceu: 0, grande: 0 };
@@ -311,8 +329,9 @@ async function nuvemSincronizarFotos() {
     let local = null;
     try { local = await Neutralino.filesystem.readBinaryFile(caminho); } catch (e) { local = null; }
     if (local && !naNuvem.has(nome)) {
-      if (local.byteLength > NUVEM_LIM_FOTO) { grande++; continue; }
-      await nuvemApi('/v1/sync/foto-enviar', { nome, dado: await nuvemCifrarBytes(local) });
+      let env = local;
+      if (local.byteLength > NUVEM_LIM_FOTO) { env = await nuvemReduzirFoto(local, nome); if (!env) { grande++; continue; } }
+      await nuvemApi('/v1/sync/foto-enviar', { nome, dado: await nuvemCifrarBytes(env) });
       subiu++;
     } else if (!local && naNuvem.has(nome)) {
       const r = await nuvemApi('/v1/sync/foto-obter', { nome });
@@ -321,7 +340,10 @@ async function nuvemSincronizarFotos() {
       desceu++;
     }
   }
-  if (desceu && typeof renderObjetosGrid === 'function') renderObjetosGrid();
+  if (desceu) {
+    try { if (typeof orcFotoCache !== 'undefined') for (const k of Object.keys(orcFotoCache)) delete orcFotoCache[k]; } catch (e) { /* ignora */ }
+    try { if (typeof renderObjetosGrid === 'function') renderObjetosGrid(); if (typeof renderLogoNegocio === 'function') await renderLogoNegocio(); if (typeof atualizarMarca === 'function') await atualizarMarca(); } catch (e) { /* ignora */ }
+  }
   return { subiu, desceu, grande };
 }
 
@@ -440,6 +462,10 @@ function nuvemAgendar() {
 
 // ---------------------------------------------------------------- ligar / desligar
 // Confere a senha contra a nuvem (sem ligar nada). Devolve { existe, documentos, salt, k } ou lança erro (senha_errada, rede...).
+function nuvemLocalVazio() {
+  const so = (a) => (a || []).filter((x) => !x.exemplo).length;
+  return !so(state.objetos) && !so(state.orcamentos) && !so(state.clientes) && !so(state.pedidos) && !so(state.despesas);
+}
 async function nuvemConferirSenha(senha) {
   const cfg = localCfg.licenca || {};
   if (!cfg.chave) throw Object.assign(new Error('Ative uma licença primeiro.'), { codigo: 'sem_licenca' });
@@ -530,18 +556,20 @@ function nuvemAbrirLigar() {
     try {
       const c = await nuvemConferirSenha(senha);
       if (!c.existe && senha !== q('nv-senha2').value) { erro('As duas senhas não são iguais.'); return; }
-      if (c.existe && c.documentos && !q('nv-linha-modo').dataset.visto) {
+      const vazio = nuvemLocalVazio();   // aparelho novo (sem dados): a nuvem manda, não há o que decidir
+      if (c.existe && c.documentos && !vazio && !q('nv-linha-modo').dataset.visto) {
         q('nv-linha-modo').hidden = false; q('nv-linha-modo').dataset.visto = '1'; q('nv-linha-senha2').hidden = true;
         erro(`Senha conferida. A nuvem já tem ${c.documentos} itens: escolha a opção abaixo, se quiser, e clique em Ligar de novo.`);
         return;
       }
       if (typeof backupAgora === 'function') { try { await backupAgora('manual'); } catch (e) { /* backup é só uma garantia a mais */ } }
       ok.textContent = 'Sincronizando…';
-      await nuvemLigar(senha, q('nv-modo').checked ? 'nuvem' : '', q('nv-pc').value.trim());
+      await nuvemLigar(senha, (q('nv-modo').checked || (vazio && c.existe)) ? 'nuvem' : '', q('nv-pc').value.trim());
       m.fechar();
       nuvemIniciarTimers();
       nuvemMostrar('sincronizando', '');
       const r = await nuvemCiclo({ manual: true });
+      if (r && r.ok && vazio && !nuvemLocalVazio() && state.onboarding && !state.onboarding.concluido && typeof fecharOnboarding === 'function') fecharOnboarding(true);   // veio tudo da nuvem: não refaz a configuração inicial
       if (r && r.ok) avisoToast(r.pendentes ? 'Sincronização ligada. Há itens para você decidir.' : `Sincronização ligada: ${r.enviados} enviado(s), ${r.recebidos} recebido(s).`, 'ok');
       else if (r && !r.ok) avisoToast('Sincronização ligada, mas o primeiro envio falhou: ' + (r.erro || 'tente de novo'), 'aviso');
     } catch (e) {
