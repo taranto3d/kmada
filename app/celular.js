@@ -1,0 +1,67 @@
+// ============================================================
+// Extras do Kmada no CELULAR. Carregado DEPOIS do app.js.
+//  - Só o plano Premium usa o celular (Demo e Básico veem um aviso).
+//  - Esconde o que só faz sentido no computador (pasta dos dados, atualização do .exe).
+//  - Service worker (funciona sem internet depois da primeira abertura) e aviso de nova versão.
+//  - Dica de "Adicionar à tela inicial".
+// ============================================================
+(function () {
+  // ---------- Premium
+  let gate = null;
+  function celularVerificarPlano() {
+    if (typeof planoAtual !== 'function') return;
+    const shell = document.getElementById('app-shell'); if (!shell || shell.hidden) return;
+    const lic = document.getElementById('licenca-tela'); if (lic && !lic.hidden) return;
+    let p = null; try { p = planoAtual(); } catch (e) { p = null; }
+    if (!p || !p.nivel) return;
+    const ok = p.nivel === 'premium' && !p.somenteLeitura;
+    if (ok) { if (gate) { gate.remove(); gate = null; } return; }
+    if (gate) return;
+    gate = document.createElement('div'); gate.className = 'celular-gate'; gate.setAttribute('role', 'alertdialog');
+    const nome = { demo: 'Teste grátis', basico: 'Básico' }[p.nivel] || 'seu plano';
+    gate.innerHTML = `<div class="celular-gate-card"><h2>O Kmada no celular é do plano Premium</h2>
+      <p>Com o Premium você usa o Kmada no celular e no computador com os mesmos dados, sempre sincronizados. O plano desta chave é: <strong>${nome}</strong>${p.somenteLeitura && p.nivel === 'premium' ? ' (vencido)' : ''}.</p>
+      <div class="celular-gate-botoes"><button type="button" class="primary-btn" id="celular-gate-planos">Conhecer o Premium</button><button type="button" class="ghost-btn" id="celular-gate-chave">Usar outra chave</button></div></div>`;
+    document.body.appendChild(gate);
+    const url = (typeof PLANOS_CONFIG !== 'undefined' && PLANOS_CONFIG.links && (PLANOS_CONFIG.links.premium || PLANOS_CONFIG.links.planos)) || (typeof PRODUTO !== 'undefined' && PRODUTO.paginaPlanos) || '';
+    const b = gate.querySelector('#celular-gate-planos'); if (!url) b.hidden = true; else b.addEventListener('click', () => window.open(url, '_blank'));
+    gate.querySelector('#celular-gate-chave').addEventListener('click', async () => {
+      try { delete localCfg.licenca; await salvarLocalCfg(); } catch (e) { /* ignora */ }
+      location.reload();
+    });
+  }
+  setInterval(celularVerificarPlano, 1500);
+  window.celularVerificarPlano = celularVerificarPlano;
+
+
+  // ---------- no celular o texto fala "celular", não "computador" (os textos da nuvem foram escritos para o computador)
+  function trocaTexto(raiz) {
+    const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT); let n; const lista = [];
+    while ((n = w.nextNode())) if (/computador/i.test(n.nodeValue)) lista.push(n);
+    lista.forEach((t) => { t.nodeValue = t.nodeValue.replace(/computador/g, 'celular').replace(/Computador/g, 'Celular'); });
+  }
+  let _tt = 0;
+  new MutationObserver(() => { if (_tt) return; _tt = setTimeout(() => { _tt = 0; try { trocaTexto(document.body); } catch (e) { /* ignora */ } }, 60); })
+    .observe(document.body, { childList: true, subtree: true, characterData: true });
+
+  // ---------- service worker + nova versão
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Sem service worker', e));
+    let tinha = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!tinha) { tinha = true; return; }
+      if (typeof avisoToast === 'function') avisoToast('Há uma versão nova do Kmada.', 'aviso', { texto: 'Atualizar', fn: () => location.reload() });
+    });
+  }
+
+  // ---------- dica de instalar na tela inicial
+  const standalone = window.matchMedia && (matchMedia('(display-mode: standalone)').matches || window.navigator.standalone);
+  let dicaVista = false; try { dicaVista = localStorage.getItem('kmada_dica_instalar') === '1'; } catch (e) { /* ignora */ }
+  if (!standalone && !dicaVista) {
+    setTimeout(() => {
+      if (typeof avisoToast !== 'function') return;
+      const ios = /iPhone|iPad/.test(navigator.userAgent);
+      avisoToast(ios ? 'Para ter o Kmada como aplicativo: toque em Compartilhar e em “Adicionar à Tela de Início”.' : 'Para ter o Kmada como aplicativo: menu do navegador → “Instalar aplicativo” / “Adicionar à tela inicial”.', 'aviso', { texto: 'Entendi', fn: () => { try { localStorage.setItem('kmada_dica_instalar', '1'); } catch (e) { /* ignora */ } } });
+    }, 9000);
+  }
+})();

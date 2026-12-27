@@ -1,0 +1,17 @@
+/* Kmada no celular: esconde o que é só do computador e deixa o toque confortável */
+.celular-mode #cfg-dados, .celular-mode #btn-menu-encolher, .celular-mode #faixa-atualizacao, .celular-mode [data-goto="cfg-dados"], .celular-mode #btn-rever-onboarding + .hint-desktop { display: none !important; }
+.celular-mode #lic-op-demo { display: none !important; }
+.celular-mode button, .celular-mode .nav-btn, .celular-mode select, .celular-mode input[type=text], .celular-mode input[type=password], .celular-mode input[type=search] { min-height: 40px; }
+.celular-mode input, .celular-mode select, .celular-mode textarea { font-size: 16px; }   /* evita o zoom automático do iPhone ao tocar num campo */
+.celular-gate { position: fixed; inset: 0; z-index: 400; background: var(--bg, #1F1C1C); display: flex; align-items: center; justify-content: center; padding: 18px; }
+.celular-gate-card { max-width: 420px; background: var(--superficie, #fff); border: 1px solid var(--borda, #ddd); border-radius: 12px; padding: 22px; color: var(--texto, #222); }
+.celular-gate-card h2 { margin: 0 0 10px; font-size: 18px; }
+.celular-gate-card p { line-height: 1.5; font-size: 14px; }
+.celular-gate-botoes { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.celular-mode .toast { top: calc(env(safe-area-inset-top, 0px) + 10px); bottom: auto; left: 12px; right: 12px; max-width: none; }   /* aviso no topo: nunca cobre os botões de baixo */
+/* barra superior apertada: só o ícone do modo noturno, sem a frase da marca; indicadores em linha própria */
+.celular-mode .tema-rotulo, .celular-mode .brand-sub { display: none !important; }
+.celular-mode .sidebar-footer { flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px 8px; max-width: 58vw; }
+.celular-mode .sidebar-footer .tema-btn { min-height: 36px; padding: 6px 10px; }
+.celular-mode #btn-orc-abrir-pasta { display: none !important; }
+.celular-mode .toast { top: calc(env(safe-area-inset-top, 0px) + 10px); bottom: auto; left: 12px; right: 12px; max-width: none; }   /* aviso no topo: nunca cobre os botões de baixo */

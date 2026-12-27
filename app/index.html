@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Kmada</title>
+<link rel="icon" type="image/png" href="icons/favicon.png" />
+<!-- CSP:inicio -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:* https://kmada-licencas.taranto3d.workers.dev; object-src 'none'; base-uri 'self'; form-action 'none'" />
+<!-- CSP:fim -->
+<script src="tema.js"></script>
+<link rel="stylesheet" href="app.css" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Kmada" />
+<meta name="theme-color" content="#1F1C1C" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<link rel="stylesheet" href="celular.css" />
+</head>
+<body>
+  <div class="app-shell" id="app-shell" hidden>
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-badge"><img data-marca-img="kCauda" alt="" /></div>
+        <div class="brand-text">
+          <strong id="brand-produto" class="produto-nome">Kmada</strong>
+          <div class="brand-sub"><img id="brand-logo-aluno" class="brand-logo-aluno" alt="" hidden /><span id="brand-nome">Custos e preços de impressão 3D</span></div>
+        </div>
+      </div>
+      <nav class="nav">
+        <button class="nav-btn active" data-view="objetos"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>Produtos</button>
+        <button class="nav-btn" data-view="gestao"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>Orçamentos e Pedidos <span id="nav-gestao-badge" class="nav-badge" hidden></span></button>
+        <button class="nav-btn" data-view="config"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Configurações</button>
+        <button class="nav-btn" data-view="ajuda"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1.9-1.1 1.7M12 17h.01"/></svg>Ajuda</button>
+      </nav>
+      <div class="sidebar-footer">
+        <button type="button" class="tema-btn" id="btn-tema" aria-pressed="false" title="Ligar o modo noturno">
+          <svg class="ico-lua" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+          <svg class="ico-sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2 6 6M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/></svg>
+          <span class="tema-rotulo">Modo noturno</span>
+        </button>
+        <div class="save-indicator" id="save-indicator">Tudo salvo</div>
+        <div class="versao-rodape" id="versao-rodape"></div>
+        <div class="assinatura" id="assinatura-menu" data-marca-assinatura></div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <div id="faixa-plano" class="faixa-plano" role="status" hidden></div>
+      <div id="faixa-atualizacao" class="faixa-atualizacao" role="status" hidden></div>
+      <div id="faixa-aviso" class="faixa-aviso" role="alert" hidden></div>
+      <div id="aviso-licenca" class="g-alert g-alert-amber" hidden></div>
+
+      <!-- ===================== VIEW: PRODUTOS ===================== -->
+      <section id="view-objetos" class="view active">
+        <header class="view-header">
+          <div>
+            <h1>Produtos</h1>
+            <p class="subtitle">Cada produto usa os valores atuais das Configurações — mude um preço lá e todos os produtos recalculam sozinhos.</p>
+          </div>
+          <div class="header-actions">
+            <button id="btn-carregar-exemplos" class="ghost-btn">Carregar exemplos</button>
+            <button id="btn-remover-exemplos" class="ghost-btn danger" hidden>Remover exemplos</button>
+            <button id="btn-novo-objeto" class="primary-btn">+ Novo produto</button>
+          </div>
+        </header>
+        <div id="objetos-empty" class="empty-state" hidden>
+          <p>Você ainda não cadastrou nenhum produto.</p>
+          <button class="primary-btn" id="btn-novo-objeto-2">+ Cadastrar o primeiro produto</button>
+          <p class="hint" style="margin-top:12px;">Quer ver como funciona antes? Use “Carregar exemplos” — são produtos de exemplo, com tempo e filamento reais, que você apaga com um clique.</p>
+        </div>
+        <div id="reaj-barra" class="reaj-barra" hidden>
+          <span id="reaj-contador" class="reaj-contador" role="status" aria-live="polite"></span>
+          <button type="button" id="btn-filtro-reajuste" class="g-chip" aria-pressed="false">Só os que precisam de reajuste</button>
+          <button type="button" class="help-q" data-help="reajuste" aria-label="Ajuda sobre o aviso de reajuste de preço">?</button>
+        </div>
+        <div id="reaj-vazio" class="empty-state" hidden><p>Nenhum produto precisa de reajuste agora. Quando um custo mudar, os produtos afetados aparecem aqui.</p></div>
+        <div id="objetos-grid" class="objetos-grid"></div>
+      </section>
+
+      <!-- ===================== VIEW: ORÇAMENTOS E PEDIDOS ===================== -->
+      <section id="view-gestao" class="view">
+        <header class="view-header">
+          <div>
+            <h1>Orçamentos e Pedidos</h1>
+            <p class="subtitle">Orçamentos para clientes, pedidos em produção, recebimentos, clientes, despesas, filamento necessário e resultados do mês.</p>
+          </div>
+          <div class="header-actions">
+            <button id="btn-orc-abrir-pasta" class="ghost-btn">Pasta dos PDFs</button>
+            <button id="btn-novo-orcamento" class="primary-btn">Novo Orçamento</button>
+          </div>
+        </header>
+        <div id="g-alertas"></div>
+        <div class="g-tabs" id="g-tabs">
+          <button class="g-tab active" data-gtab="orcamentos">Orçamentos</button>
+          <button class="g-tab" data-gtab="pedidos">Pedidos</button>
+          <button class="g-tab" data-gtab="areceber">A receber</button>
+          <button class="g-tab" data-gtab="clientes">Clientes</button>
+          <button class="g-tab" data-gtab="despesas">Despesas</button>
+          <button class="g-tab" data-gtab="filamento">Filamento</button>
+          <button class="g-tab" data-gtab="painel">Painel</button>
+        </div>
+        <div id="g-panel"></div>
+      </section>
+
+      <!-- ===================== VIEW: CONFIGURAÇÕES ===================== -->
+      <section id="view-config" class="view">
+        <header class="view-header">
+          <div>
+            <h1>Configurações</h1>
+            <p class="subtitle">Valores compartilhados por todos os produtos. Qualquer alteração aqui é salva e aplicada automaticamente em tudo que você já criou.</p>
+          </div>
+        </header>
+
+        <div class="config-index" id="config-index">
+          <button type="button" class="g-chip" data-goto="cfg-negocio">Meu negócio</button>
+          <button type="button" class="g-chip" data-goto="cfg-materiais">Materiais</button>
+          <button type="button" class="g-chip" data-goto="cfg-impressoras">Impressoras</button>
+          <button type="button" class="g-chip" data-goto="cfg-hora">Hora e energia</button>
+          <button type="button" class="g-chip" data-goto="cfg-preco">Margem e impostos</button>
+          <button type="button" class="g-chip" data-goto="cfg-ferragens">Insumos</button>
+          <button type="button" class="g-chip" data-goto="cfg-gestao">Gestão e metas</button>
+          <button type="button" class="g-chip" data-goto="cfg-aparencia">Aparência</button>
+          <button type="button" class="g-chip" data-goto="cfg-dados">Dados e backups</button>
+          <button type="button" class="g-chip" data-goto="cfg-sobre">Sobre</button>
+        </div>
+
+        <div class="config-grid">
+          <section class="card wide" id="cfg-negocio">
+            <h2>Meu negócio <button type="button" class="help-q" data-help="negocio" aria-label="Ajuda sobre Meu negócio">?</button></h2>
+            <p class="hint">Aparece no cabeçalho e no rodapé dos PDFs de orçamento.</p>
+            <div class="negocio-topo">
+              <div class="logo-box">
+                <div class="photo-preview logo-preview" id="neg-logo-preview"><span>Sem logo</span></div>
+                <div class="photo-actions">
+                  <button type="button" class="ghost-btn small" id="btn-neg-logo">Escolher logo</button>
+                  <input type="file" id="neg-logo-input" accept="image/png,image/jpeg,image/webp" hidden />
+                  <button type="button" class="ghost-btn small danger" id="btn-neg-logo-remover" hidden>Remover logo</button>
+                </div>
+              </div>
+              <div class="field-grid" style="flex:1">
+                <div class="field-row"><label>Nome do negócio</label><input type="text" id="neg-nome" data-pdf placeholder="Ex.: Oficina 3D da Ana" /></div>
+                <div class="field-row"><label>Telefone / WhatsApp</label><input type="text" id="neg-tel" /></div>
+                <div class="field-row"><label>E-mail</label><input type="text" id="neg-email" /></div>
+                <div class="field-row"><label>Instagram / Site</label><input type="text" id="neg-insta" data-pdf /></div>
+                <div class="field-row"><label>Cidade</label><input type="text" id="neg-cidade" data-pdf /></div>
+              </div>
+            </div>
+
+            <h3>Pix e contato no PDF <button type="button" class="help-q" data-help="pix" aria-label="Ajuda sobre Pix">?</button></h3>
+            <div class="field-grid">
+              <div class="field-row"><label>Chave Pix</label><input type="text" id="neg-pixchave" maxlength="120" placeholder="CPF, CNPJ, e-mail, +5511988887777 (celular com +55) ou chave aleatória" /><div class="campo-aviso" id="neg-pixchave-aviso" aria-live="polite"></div></div>
+              <div class="field-row"><label>Nome do recebedor (Pix)</label><input type="text" id="neg-pixnome" placeholder="como aparece no banco (máx. 25)" /></div>
+              <div class="field-row"><label>Cidade do recebedor (Pix)</label><input type="text" id="neg-pixcidade" placeholder="máx. 15 letras" /></div>
+              <div class="field-row"><label>QR do Pix leva o valor?</label>
+                <select id="neg-pixvalor"><option value="entrada">Sim — o valor da entrada (conforme o % do orçamento)</option><option value="total">Sim — sempre o total</option><option value="sem">Não (o cliente digita)</option></select></div>
+              <div class="field-row"><label>WhatsApp para o botão do PDF (só números, com DDD)</label><input type="text" id="neg-whats" placeholder="11999990000" /></div>
+            </div>
+            <div class="field-row"><label>Termos / garantia (aparece no PDF) <button type="button" class="help-q" data-help="termos" aria-label="Ajuda sobre termos e garantia">?</button></label><textarea id="neg-termos" data-pdf rows="2"></textarea></div>
+
+            <h3>Padrões dos novos orçamentos</h3>
+            <div class="field-grid">
+              <div class="field-row"><label>Validade <span class="unit">dias</span> <button type="button" class="help-q" data-help="validade" aria-label="Ajuda sobre validade">?</button></label><input type="text" inputmode="decimal" data-num min="1" step="1" id="neg-validade" /></div>
+              <div class="field-row"><label>Entrada <span class="unit">%</span> <button type="button" class="help-q" data-help="entrada" aria-label="Ajuda sobre entrada">?</button></label><input type="text" inputmode="decimal" data-num min="0" max="100" step="1" id="neg-entrada" /></div>
+              <div class="field-row"><label>Pagamento padrão (vazio = gerar sozinho pelo %)</label><input type="text" id="neg-pagamento" data-pdf /></div>
+            </div>
+            <div class="field-row"><label>Observação padrão (preenche novos orçamentos)</label><textarea id="neg-obs" data-pdf rows="2"></textarea></div>
+
+            <h3>Produção (para estimar prazos) <button type="button" class="help-q" data-help="capacidade" aria-label="Ajuda sobre capacidade">?</button></h3>
+            <div class="field-grid">
+              <div class="field-row"><label>Impressoras trabalhando</label><input type="text" inputmode="decimal" data-num min="1" step="1" id="neg-impr" /></div>
+              <div class="field-row"><label>Horas de impressão por dia, por impressora</label><input type="text" inputmode="decimal" data-num min="1" max="24" step="1" id="neg-horasdia" /></div>
+            </div>
+            <div class="field-row checkbox-row"><label><input type="checkbox" id="neg-rodape-marca" aria-describedby="neg-rodape-marca-info" /> <span>Mostrar a linha discreta “Feito com <span class="produto-nome">Kmada</span>” (com o logo K) no rodapé dos PDFs</span></label>
+              <p class="hint neg-marca-trava" id="neg-rodape-marca-info"></p></div>
+          </section>
+
+          <section class="card wide" id="cfg-materiais">
+            <h2>1. Materiais <button type="button" class="help-q" data-help="rolo" aria-label="Ajuda sobre materiais">?</button></h2>
+            <p class="hint">Cadastre quantos materiais/filamentos usar. Cada produto escolhe qual material usar — o custo por grama é calculado a partir do preço e do peso do rolo daquele material.</p>
+            <div id="materiais-list" class="subtable"></div>
+            <button class="ghost-btn small" id="btn-add-material">+ Adicionar material</button>
+          </section>
+
+          <section class="card" id="cfg-hora">
+            <h2>2. Mão de obra <button type="button" class="help-q" data-help="hora" aria-label="Ajuda sobre mão de obra">?</button></h2>
+            <div class="field-row">
+              <label>Valor da hora de trabalho <span class="unit">R$/h</span></label>
+              <input type="text" inputmode="decimal" data-num step="0.01" id="cfg-valorHora" />
+            </div>
+            <p class="hint">Quanto vale o seu tempo: pós-processamento, embalagem e atendimento de cada peça.</p>
+          </section>
+
+          <section class="card">
+            <h2>3. Energia elétrica <button type="button" class="help-q" data-help="kwh" aria-label="Ajuda sobre energia">?</button></h2>
+            <div class="field-row">
+              <label>Tarifa de energia <span class="unit">R$/kWh</span></label>
+              <input type="text" inputmode="decimal" data-num step="0.001" id="cfg-tarifaEnergia" />
+            </div>
+            <p class="hint">Confira na sua conta de luz o valor do kWh (com impostos).</p>
+          </section>
+
+          <section class="card wide" id="cfg-impressoras">
+            <h2>4. Impressoras e depreciação <button type="button" class="help-q" data-help="impressora_vida" aria-label="Ajuda sobre impressoras">?</button></h2>
+            <p class="hint">A “vida útil” é o total de horas que a impressora deve durar — usada para diluir o custo de compra em cada peça impressa.</p>
+            <div id="impressoras-list" class="subtable"></div>
+            <button class="ghost-btn small" id="btn-add-impressora">+ Adicionar impressora</button>
+          </section>
+
+          <section class="card">
+            <h2>5. Aluguel e custos fixos <button type="button" class="help-q" data-help="aluguel" aria-label="Ajuda sobre custos fixos">?</button></h2>
+            <div class="field-row">
+              <label>Custos fixos mensais <span class="unit">R$/mês</span></label>
+              <input type="text" inputmode="decimal" data-num step="0.01" id="cfg-aluguelMensal" />
+            </div>
+            <div class="field-row">
+              <label>Peças produzidas por mês <span class="unit">peças</span> <button type="button" class="help-q" data-help="pecasmes" aria-label="Ajuda sobre peças por mês">?</button></label>
+              <input type="text" inputmode="decimal" data-num step="1" id="cfg-pecasPorMes" />
+            </div>
+            <p class="hint">Aluguel, internet, MEI… O total é dividido pelas peças do mês e entra no custo de cada uma. Deixe 0 se não tiver.</p>
+          </section>
+
+          <section class="card wide">
+            <h2>6. Embalagem — tamanhos de caixa <button type="button" class="help-q" data-help="caixa" aria-label="Ajuda sobre embalagem">?</button></h2>
+            <div id="caixas-list" class="subtable"></div>
+            <button class="ghost-btn small" id="btn-add-caixa">+ Adicionar tamanho</button>
+          </section>
+
+          <section class="card">
+            <h2>7. Taxa de falha <button type="button" class="help-q" data-help="falha" aria-label="Ajuda sobre taxa de falha">?</button></h2>
+            <div class="field-row">
+              <label>Taxa de falha <span class="unit">%</span></label>
+              <input type="text" inputmode="decimal" data-num step="0.1" max="100" id="cfg-taxaFalha" />
+            </div>
+            <p class="hint">% sobre material + mão de obra + energia + depreciação, para cobrir impressões que dão errado.</p>
+          </section>
+
+          <section class="card">
+            <h2>8. Devoluções <button type="button" class="help-q" data-help="devolucao" aria-label="Ajuda sobre devoluções">?</button></h2>
+            <div class="field-row checkbox-row">
+              <label><input type="checkbox" id="cfg-incluirDevolucoes" /> Incluir devoluções no cálculo</label>
+            </div>
+            <div class="field-row">
+              <label>Taxa de devolução <span class="unit">%</span></label>
+              <input type="text" inputmode="decimal" data-num step="0.1" max="100" id="cfg-taxaDevolucao" />
+            </div>
+            <p class="hint">Venda direta costuma ter poucas devoluções; marketplaces têm mais. Use o seu histórico.</p>
+          </section>
+
+          <section class="card" id="cfg-preco">
+            <h2>9. Margem desejada <button type="button" class="help-q" data-help="margem" aria-label="Ajuda sobre margem">?</button></h2>
+            <div class="field-row">
+              <label>Margem sobre o custo <span class="unit">%</span></label>
+              <input type="text" inputmode="decimal" data-num step="0.1" id="cfg-margem" />
+            </div>
+            <p class="hint">Lucro somado ao custo de produção para chegar ao preço de venda (é um markup: 80% sobre o custo ≈ 44% do preço).</p>
+          </section>
+
+          <section class="card">
+            <h2>10. Impostos e taxas de venda <button type="button" class="help-q" data-help="imposto" aria-label="Ajuda sobre impostos">?</button></h2>
+            <div class="field-row">
+              <label>Impostos e taxas sobre a venda <span class="unit">%</span></label>
+              <input type="text" inputmode="decimal" data-num step="0.1" max="95" id="cfg-impostoVendas" />
+            </div>
+            <div class="field-row checkbox-row">
+              <label><input type="checkbox" id="cfg-impostoPorDentro" /> Calcular “por dentro” do preço <button type="button" class="help-q" data-help="impostoModo" aria-label="Ajuda sobre cálculo por dentro">?</button></label>
+            </div>
+            <div class="field-row">
+              <label>Alíquota de imposto de renda <span class="unit">%</span> <button type="button" class="help-q" data-help="impostoRenda" aria-label="Ajuda sobre imposto de renda">?</button></label>
+              <input type="text" inputmode="decimal" data-num step="0.1" max="100" id="cfg-impostoRenda" />
+            </div>
+            <p class="hint">O imposto de renda é só informativo: mostra o lucro líquido estimado e não muda o preço.</p>
+          </section>
+
+          <section class="card wide" id="cfg-ferragens">
+            <h2>11. Parafusos, ímãs e outros insumos <button type="button" class="help-q" data-help="ferragens" aria-label="Ajuda sobre insumos">?</button></h2>
+            <p class="hint">Cadastre aqui o catálogo de itens que você usa na montagem das peças (parafusos, porcas, molas, ímãs, argolas…). Cada produto escolhe vários itens daqui, cada um com sua quantidade — o custo entra automaticamente no cálculo.</p>
+            <div id="ferragens-list" class="subtable"></div>
+            <button class="ghost-btn small" id="btn-add-ferragem">+ Adicionar item</button>
+          </section>
+
+          <section class="card wide" id="cfg-gestao" data-recurso="gestao">
+            <h2>Gestão: cobranças, metas e MEI <button type="button" class="help-q" data-help="gestaoCfg" aria-label="Ajuda sobre Gestão, metas e MEI">?</button></h2>
+            <p class="hint">Avisos de “Para cobrar” e “Para reativar”, meta de faturamento, acompanhamento do limite do MEI e os modelos das mensagens prontas.</p>
+            <div id="gcfg-premium"></div>
+            <div class="field-grid">
+              <div class="field-row"><label for="gcfg-diasCobrar">Cobrar orçamento enviado sem resposta após <span class="unit">dias</span></label><input type="text" inputmode="decimal" data-num min="1" max="365" step="1" id="gcfg-diasCobrar" /></div>
+              <div class="field-row"><label for="gcfg-diasReativar">Cliente sem comprar há <span class="unit">dias</span> entra em “Para reativar”</label><input type="text" inputmode="decimal" data-num min="7" max="3650" step="1" id="gcfg-diasReativar" /></div>
+              <div class="field-row"><label for="gcfg-metaMensal">Meta de faturamento por mês <span class="unit">R$ (0 = sem meta)</span></label><input type="text" inputmode="decimal" data-num min="0" step="0.01" id="gcfg-metaMensal" /></div>
+              <div class="field-row"><label for="gcfg-baseMeta">Meta e limite do MEI contam o que foi</label>
+                <select id="gcfg-baseMeta"><option value="competencia">Vendido (aprovado)</option><option value="caixa">Recebido (caixa)</option></select></div>
+            </div>
+            <h3>Limite anual do MEI <button type="button" class="help-q" data-help="mei" aria-label="Ajuda sobre o limite do MEI">?</button></h3>
+            <div class="field-grid">
+              <div class="field-row"><label for="gcfg-meiLimite">Limite do ano <span class="unit">R$ (vazio = sugestão automática)</span></label><input type="text" inputmode="decimal" data-num min="0" step="0.01" id="gcfg-meiLimite" placeholder="Ex.: 81000" /></div>
+              <div class="field-row"><label for="gcfg-meiAlerta">Avisar a partir de <span class="unit">% do limite</span></label><input type="text" inputmode="decimal" data-num min="1" max="100" step="1" id="gcfg-meiAlerta" /></div>
+            </div>
+            <p class="hint" id="gcfg-mei-sugestao"></p>
+            <div id="gcfg-modelos"></div>
+          </section>
+
+          <section class="card" id="cfg-aparencia">
+            <h2>Aparência</h2>
+            <p class="hint">Modo noturno: fundo escuro, com as mesmas cores da marca. Vale só para a tela do programa; os PDFs e recibos continuam sempre claros. Também dá para trocar pelo botão no menu lateral.</p>
+            <div class="tema-opcoes" role="radiogroup" aria-label="Tema da tela">
+              <label><input type="radio" name="tema-pref" value="auto" /> Automático (segue o Windows)</label>
+              <label><input type="radio" name="tema-pref" value="claro" /> Claro</label>
+              <label><input type="radio" name="tema-pref" value="escuro" /> Escuro</label>
+            </div>
+            <p class="hint" id="tema-atual"></p>
+          </section>
+
+          <section class="card wide storage-card" id="cfg-dados">
+            <h2>Pasta dos dados <button type="button" class="help-q" data-help="pastaDados" aria-label="Ajuda sobre a pasta dos dados">?</button></h2>
+            <p class="hint">Seus produtos, clientes, orçamentos, pedidos, fotos e PDFs ficam nesta pasta, só no seu computador. Se quiser levar para outro computador ou ter uma cópia na nuvem, escolha uma pasta do Google Drive, OneDrive ou Dropbox — mas não abra o programa em dois computadores ao mesmo tempo, pois a última gravação vence.</p>
+            <div class="storage-path-row">
+              <label>Pasta atual</label>
+              <div id="storage-path-display" class="storage-path-display">—</div>
+            </div>
+            <div class="storage-actions">
+              <button class="ghost-btn small" id="btn-escolher-pasta">Escolher outra pasta…</button>
+              <button class="ghost-btn small" id="btn-abrir-pasta-dados">Abrir a pasta</button>
+              <button class="ghost-btn small" id="btn-pasta-padrao" hidden>Usar a pasta padrão deste computador</button>
+              <button class="ghost-btn small" id="btn-recarregar-dados">Recarregar desta pasta</button>
+            </div>
+          </section>
+
+          <section class="card wide" id="cfg-backup">
+            <h2>Backups <button type="button" class="help-q" data-help="backup" aria-label="Ajuda sobre backups">?</button></h2>
+            <p class="hint">O programa guarda sozinho uma cópia por dia (as 14 mais recentes) na subpasta <code>backups</code> da pasta dos dados. Você também pode exportar um arquivo de backup (com as fotos) para guardar onde quiser.</p>
+            <div class="storage-actions">
+              <button class="ghost-btn small" id="btn-export">Exportar backup</button>
+              <button class="ghost-btn small" id="btn-import">Importar backup</button>
+              <input type="file" id="btn-import-input" accept="application/json,.json" hidden />
+              <button class="ghost-btn small" id="btn-backup-agora">Fazer backup agora</button>
+            </div>
+            <div id="backup-lista" class="backup-lista"></div>
+          </section>
+
+          <section class="card wide" id="cfg-exemplos">
+            <h2>Primeiros passos e exemplos</h2>
+            <p class="hint">Quer rever a configuração guiada ou ver produtos de exemplo? Os exemplos têm o selo “Exemplo” e saem com um clique em “Remover exemplos”.</p>
+            <div class="storage-actions">
+              <button class="ghost-btn small" id="btn-rever-onboarding">Rever configuração guiada</button>
+              <button class="ghost-btn small" id="btn-cfg-carregar-exemplos">Carregar exemplos</button>
+              <button class="ghost-btn small danger" id="btn-cfg-remover-exemplos">Remover exemplos</button>
+            </div>
+          </section>
+
+          <section class="card wide" id="cfg-sobre">
+            <h2>Sobre <span class="produto-nome">Kmada</span></h2>
+            <div id="sobre-box"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ===================== VIEW: AJUDA ===================== -->
+      <section id="view-ajuda" class="view">
+        <header class="view-header">
+          <div>
+            <h1>Ajuda</h1>
+            <p class="subtitle">Como calcular o preço passo a passo, glossário e perguntas frequentes.</p>
+          </div>
+        </header>
+        <div id="ajuda-conteudo"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== MODAL: PRODUTO ===================== -->
+  <div id="modal-objeto" class="modal-overlay" hidden>
+    <div class="modal">
+      <header class="modal-header">
+        <h2 id="modal-titulo">Novo produto</h2>
+        <button class="icon-btn" id="btn-fechar-modal" aria-label="Fechar">✕</button>
+      </header>
+      <div class="modal-body">
+        <div class="modal-columns">
+          <div class="modal-col-form">
+            <div class="modal-tabs">
+              <button type="button" class="modal-tab-btn active" data-tab="detalhes">Detalhes da peça</button>
+              <button type="button" class="modal-tab-btn" data-tab="dev">Custo de desenvolvimento</button>
+            </div>
+
+            <div class="modal-tab-panel active" data-tabpanel="detalhes">
+              <div id="obj-aviso-exemplo" class="g-alert g-alert-amber" hidden>Este é um produto de <strong>exemplo</strong>. Se você salvar alterações, ele passa a ser seu e não será removido por “Remover exemplos”.</div>
+              <div class="field-row">
+                <label>Nome do produto</label>
+                <input type="text" id="obj-nome" data-pdf placeholder="Ex.: Vaso geométrico médio" />
+              </div>
+
+              <div class="photo-upload">
+                <div class="photo-preview" id="obj-foto-preview">
+                  <span>Sem foto</span>
+                </div>
+                <div class="photo-actions">
+                  <button type="button" class="ghost-btn small" id="btn-escolher-foto">Escolher foto</button>
+                  <input type="file" id="obj-foto-input" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden />
+                  <button type="button" class="ghost-btn small danger" id="btn-remover-foto" hidden>Remover foto</button>
+                </div>
+              </div>
+
+              <h3>Impressão</h3>
+              <div class="fat-import">
+                <button type="button" class="ghost-btn small" id="btn-importar-fatiador">Importar do fatiador (.gcode / .3mf)</button>
+                <input type="file" id="obj-fatiador-input" accept=".gcode,.gco,.gc,.3mf,.bgcode" hidden />
+                <span class="hint">Preenche tempo, gramas, material e foto a partir do arquivo fatiado.</span>
+              </div>
+              <div class="field-grid">
+                <div class="field-row">
+                  <label>Gramas usadas <span class="unit">g</span> <button type="button" class="help-q" data-help="gramas" aria-label="Ajuda sobre gramas">?</button></label>
+                  <input type="text" inputmode="decimal" data-num step="0.1" id="obj-gramas" />
+                </div>
+                <div class="field-row">
+                  <label>Material <button type="button" class="help-q" data-help="material_obj" aria-label="Ajuda sobre material">?</button></label>
+                  <select id="obj-material"></select>
+                </div>
+                <div class="field-row">
+                  <label>Horas de impressão <span class="unit">h</span> <button type="button" class="help-q" data-help="tempo" aria-label="Ajuda sobre tempo de impressão">?</button></label>
+                  <input type="text" inputmode="decimal" data-num step="1" min="0" id="obj-horasImpressaoH" />
+                </div>
+                <div class="field-row">
+                  <label>Minutos de impressão <span class="unit">min</span></label>
+                  <input type="text" inputmode="decimal" data-num step="1" min="0" max="59" id="obj-horasImpressaoMin" />
+                </div>
+                <div class="field-row">
+                  <label>Impressora usada</label>
+                  <select id="obj-impressora"></select>
+                </div>
+                <div class="field-row">
+                  <label>Peças por lote <button type="button" class="help-q" data-help="lote" aria-label="Ajuda sobre lote">?</button></label>
+                  <input type="text" inputmode="decimal" data-num step="1" min="1" id="obj-pecasLote" placeholder="1" />
+                </div>
+              </div>
+              <p class="hint" id="obj-lote-dica" hidden></p>
+
+              <p class="hint">Peça com mais de uma cor (ou material)? Os campos acima são da primeira cor, e o <strong>tempo de impressão é o da peça inteira, informado uma vez só</strong>. Use o botão abaixo para somar as outras cores, só com as gramas de cada uma (cadastre cada cor em Configurações → Materiais, ex.: “PLA Vermelho”, se o preço muda de cor para cor).</p>
+              <div id="obj-materiais-extras-list" class="outros-list"></div>
+              <button class="ghost-btn small" id="btn-add-material-extra">+ Adicionar outra cor / material</button>
+              <div id="obj-materiais-total" class="materiais-total" hidden></div>
+
+              <h3>Mão de obra (por peça) <button type="button" class="help-q" data-help="posproc" aria-label="Ajuda sobre mão de obra por peça">?</button></h3>
+              <div class="field-grid">
+                <div class="field-row">
+                  <label>Pós-processamento <span class="unit">min</span></label>
+                  <input type="text" inputmode="decimal" data-num step="1" id="obj-posProcessamento" />
+                </div>
+                <div class="field-row">
+                  <label>Embalagem <span class="unit">min</span></label>
+                  <input type="text" inputmode="decimal" data-num step="1" id="obj-embalagemMin" />
+                </div>
+                <div class="field-row">
+                  <label>Atendimento ao cliente <span class="unit">min</span></label>
+                  <input type="text" inputmode="decimal" data-num step="1" id="obj-atendimentoMin" />
+                </div>
+              </div>
+
+              <h3>Embalagem <button type="button" class="help-q" data-help="caixa" aria-label="Ajuda sobre embalagem">?</button></h3>
+              <div class="field-grid">
+                <div class="field-row">
+                  <label>Tamanho da caixa</label>
+                  <select id="obj-caixa"></select>
+                </div>
+                <div class="field-row">
+                  <label>Custo personalizado (opcional) <span class="unit">R$</span></label>
+                  <input type="text" inputmode="decimal" data-num step="0.01" id="obj-caixaCustom" placeholder="0 = usar tamanho acima" />
+                </div>
+              </div>
+
+              <h3>Parafusos, ímãs e outros insumos <button type="button" class="help-q" data-help="ferragens" aria-label="Ajuda sobre insumos">?</button></h3>
+              <div id="obj-ferragens-list" class="outros-list"></div>
+              <button class="ghost-btn small" id="btn-add-ferragem-item">+ Adicionar item</button>
+
+              <h3>Outros custos <button type="button" class="help-q" data-help="outros" aria-label="Ajuda sobre outros custos">?</button></h3>
+              <div id="obj-outros-list" class="outros-list"></div>
+              <button class="ghost-btn small" id="btn-add-outro">+ Adicionar item</button>
+
+              <h3>Frete <button type="button" class="help-q" data-help="frete" aria-label="Ajuda sobre frete">?</button></h3>
+              <div class="field-grid">
+                <div class="field-row checkbox-row">
+                  <label><input type="checkbox" id="obj-incluirFrete" /> Incluir frete no preço de venda</label>
+                </div>
+                <div class="field-row">
+                  <label>Custo do frete <span class="unit">R$</span></label>
+                  <input type="text" inputmode="decimal" data-num step="0.01" id="obj-custoFrete" />
+                </div>
+              </div>
+
+              <div class="field-row">
+                <label>Notas (opcional)</label>
+                <textarea id="obj-notas" rows="2"></textarea>
+              </div>
+            </div>
+
+            <div class="modal-tab-panel" data-tabpanel="dev">
+              <p class="hint">Esse custo é apenas informativo — ele NÃO entra no cálculo do preço de venda. Serve para você acompanhar quanto vale o tempo que gastou desenhando/ajustando esta peça específica, já que isso varia de peça para peça.</p>
+              <div class="field-grid">
+                <div class="field-row">
+                  <label>Tempo de desenvolvimento <span class="unit">min</span> <button type="button" class="help-q" data-help="desenvolvimento" aria-label="Ajuda sobre desenvolvimento">?</button></label>
+                  <input type="text" inputmode="decimal" data-num step="1" id="obj-devMin" />
+                </div>
+                <div class="field-row">
+                  <label>Valor da sua hora <span class="unit">R$/h</span></label>
+                  <input type="text" inputmode="decimal" data-num step="0.01" id="obj-devValorHora" />
+                </div>
+              </div>
+              <div id="obj-dev-cost-display"></div>
+            </div>
+          </div>
+
+          <div class="modal-col-summary">
+            <div class="price-panel">
+              <h3>Resumo do preço</h3>
+              <div id="obj-price-erro" class="obj-erro" hidden></div>
+              <div id="obj-price-lines-top"></div>
+
+              <div class="price-hero venda-real-hero" id="venda-real-hero">
+                <div class="label" id="venda-real-label">Preço de venda sugerido</div>
+                <div class="venda-real-input-row">
+                  <span class="currency-prefix">R$</span>
+                  <input type="text" inputmode="decimal" data-num step="0.01" id="obj-preco-real" />
+                  <button type="button" class="help-q" data-help="precoReal" aria-label="Ajuda sobre o preço de venda">?</button>
+                </div>
+                <div class="venda-real-note" id="obj-preco-real-note"></div>
+                <button type="button" class="ghost-btn small" id="btn-reset-preco-real" hidden>Usar sugestão automática</button>
+
+                <div class="venda-real-warning" id="venda-real-warning" hidden>
+                  <div class="venda-real-warning-text" id="venda-real-warning-text"></div>
+                  <div id="venda-real-warning-causas"></div>
+                  <label class="venda-real-warning-check">
+                    <input type="checkbox" id="chk-preco-confirmado" />
+                    Já atualizei na minha loja/anúncio
+                  </label>
+                </div>
+              </div>
+
+              <div class="field-row checkbox-row reaj-acompanhar">
+                <label><input type="checkbox" id="chk-acompanhar" checked /> Acompanhar reajuste deste produto <button type="button" class="help-q" data-help="reajuste" aria-label="Ajuda sobre o aviso de reajuste de preço">?</button></label>
+                <p class="hint">Avisa quando o preço calculado deixar de bater com o que está na sua loja/anúncio. Desmarque para produtos que você não anuncia.</p>
+              </div>
+
+              <div id="obj-price-lines-bottom"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <footer class="modal-footer">
+        <button class="ghost-btn" id="btn-cancelar-objeto">Cancelar</button>
+        <button class="primary-btn" id="btn-salvar-objeto">Salvar produto</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: ORÇAMENTO ===================== -->
+  <div id="modal-orcamento" class="modal-overlay" hidden>
+    <div class="modal">
+      <header class="modal-header">
+        <h2 id="orc-titulo">Novo Orçamento</h2>
+        <button class="icon-btn" id="btn-orc-fechar" aria-label="Fechar">✕</button>
+      </header>
+      <div class="modal-body">
+        <div class="orc-grid-top">
+          <div class="field-row"><label>Nº do orçamento</label><input type="text" id="orc-numero" readonly /></div>
+          <div class="field-row"><label>Data do orçamento</label><input type="date" id="orc-data" /></div>
+          <div class="field-row"><label>Validade <span class="unit">dias</span> <button type="button" class="help-q" data-help="validade" aria-label="Ajuda sobre validade">?</button></label><input type="text" inputmode="decimal" data-num min="1" step="1" id="orc-validade-dias" /></div>
+          <div class="field-row"><label>Válido até</label><input type="text" id="orc-valido-ate" readonly /></div>
+        </div>
+
+        <div class="field-grid">
+          <div class="field-row"><label>Status</label>
+            <select id="orc-status"><option value="rascunho">Rascunho</option><option value="enviado">Enviado ao cliente</option><option value="aprovado">Aprovado</option><option value="recusado">Recusado</option></select></div>
+          <div class="field-row"><label>Cliente já cadastrado</label><select id="orc-cli-sel"></select></div>
+        </div>
+
+        <h3 class="orc-h">Cliente</h3>
+        <div class="field-grid">
+          <div class="field-row"><label>Nome *</label><input type="text" id="orc-cli-nome" data-pdf /></div>
+          <div class="field-row"><label>Telefone / WhatsApp</label><input type="text" id="orc-cli-tel" /></div>
+          <div class="field-row"><label>E-mail</label><input type="text" id="orc-cli-email" /></div>
+          <div class="field-row"><label>CPF / CNPJ</label><input type="text" id="orc-cli-doc" /></div>
+        </div>
+        <div class="field-row"><label>Endereço / Cidade</label><input type="text" id="orc-cli-end" data-pdf /></div>
+
+        <h3 class="orc-h">Itens</h3>
+        <div class="orc-add-row">
+          <select id="orc-add-select"></select>
+          <button type="button" class="ghost-btn small" id="btn-orc-add-item">+ Adicionar item</button>
+        </div>
+        <div id="orc-itens-list" class="orc-itens"></div>
+        <p class="hint" id="orc-itens-vazio">Adicione ao menos um produto. O valor unitário vem do preço de venda calculado (já com impostos e taxas), mas você pode ajustá-lo aqui sem mudar o produto.</p>
+
+        <div class="orc-totais">
+          <div class="field-row"><label>Desconto <span class="unit">R$</span></label><input type="text" inputmode="decimal" data-num min="0" step="0.01" id="orc-desconto" /><div class="campo-aviso" id="orc-aviso-desc" hidden></div></div>
+          <div class="field-row"><label>Frete <span class="unit">R$</span></label><input type="text" inputmode="decimal" data-num min="0" step="0.01" id="orc-frete" /></div>
+          <div class="orc-total-box"><small>Total do orçamento</small><strong id="orc-total">R$ 0,00</strong></div>
+        </div>
+
+        <h3 class="orc-h">Condições</h3>
+        <div class="field-grid">
+          <div class="field-row">
+            <label>Prazo de entrega <button type="button" class="help-q" data-help="prazo" aria-label="Ajuda sobre prazo">?</button></label>
+            <div class="orc-inline"><input type="text" id="orc-prazo" data-pdf placeholder="ex: 7 dias corridos" /><button type="button" class="ghost-btn small" id="btn-orc-sugerir-prazo" title="Estima em dias corridos pelo tempo de impressão dos itens">Sugerir</button></div>
+          </div>
+          <div class="field-row"><label>Entrada na aprovação <span class="unit">%</span> <button type="button" class="help-q" data-help="entrada" aria-label="Ajuda sobre entrada">?</button></label><input type="text" inputmode="decimal" data-num min="0" max="100" step="1" id="orc-entrada-pct" />
+            <p class="hint" id="orc-entrada-info" style="color:var(--texto-destaque);font-weight:600;"></p></div>
+          <div class="field-row"><label>Forma de pagamento (texto no PDF)</label><input type="text" id="orc-pagamento" data-pdf /></div>
+        </div>
+        <div class="field-row"><label>Observações</label><textarea id="orc-obs" data-pdf rows="3"></textarea></div>
+        <p class="hint" id="orc-aviso-pix"></p>
+      </div>
+      <footer class="modal-footer">
+        <button class="ghost-btn" id="btn-orc-cancelar">Cancelar</button>
+        <button class="ghost-btn" id="btn-orc-salvar">Salvar</button>
+        <button class="primary-btn" id="btn-orc-pdf">Salvar e gerar PDF</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ===================== ONBOARDING (primeira execução) ===================== -->
+  <div id="onboarding" class="modal-overlay onb-overlay" hidden>
+    <div class="modal onb-modal" role="dialog" aria-modal="true" aria-labelledby="onb-titulo">
+      <header class="modal-header">
+        <h2 id="onb-titulo">Vamos configurar?</h2>
+        <button class="ghost-btn small" id="onb-pular-tudo" title="Usa os valores de exemplo; você ajusta depois em Configurações">Pular configuração</button>
+      </header>
+      <div class="onb-progresso" id="onb-progresso"></div>
+      <div class="modal-body" id="onb-corpo"></div>
+      <footer class="modal-footer">
+        <button class="ghost-btn" id="onb-voltar">← Voltar</button>
+        <span style="flex:1"></span>
+        <button class="ghost-btn" id="onb-pular">Pular este passo</button>
+        <button class="primary-btn" id="onb-proximo">Próximo →</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ===================== ATIVAÇÃO DE LICENÇA ===================== -->
+  <div id="licenca-tela" class="lic-tela" hidden>
+    <div class="lic-card">
+      <img class="lic-dragao" data-marca-img="logo" alt="Kmada" />
+      <div class="assinatura lic-assina" data-marca-assinatura></div>
+      <h1 class="sr-only"><span class="produto-nome">Kmada</span></h1>
+      <p class="lic-sub" id="lic-sub">Ative o programa com a chave de licença que você recebeu por e-mail.</p>
+      <div class="lic-opcoes" id="lic-opcoes" role="tablist" aria-label="Como você quer começar" hidden>
+        <button type="button" role="tab" class="lic-op ativo" id="lic-op-chave" aria-selected="true" aria-controls="lic-entrada">Já tenho uma chave</button>
+        <button type="button" role="tab" class="lic-op" id="lic-op-demo" aria-selected="false" aria-controls="lic-demo" tabindex="-1">Testar grátis por 7 dias</button>
+      </div>
+      <div id="lic-entrada">
+        <label for="lic-chave" class="lic-label">Chave de licença</label>
+        <textarea id="lic-chave" rows="2" spellcheck="false" placeholder="KMD-XXXXX-XXXXX-XXXXX-XXXXX"></textarea>
+        <button type="button" class="link-btn lic-perdi" id="lic-perdi">Perdi minha chave</button>
+        <div id="lic-recuperar-box" class="lic-recuperar" hidden>
+          <label for="lic-rec-email" class="lic-label">E-mail da compra</label>
+          <div class="lic-linha"><input type="email" id="lic-rec-email" autocomplete="email" placeholder="voce@exemplo.com" /><button type="button" class="ghost-btn small" id="lic-rec-enviar">Enviar a chave</button></div>
+        </div>
+      </div>
+      <div id="lic-vinculo" class="lic-form" hidden>
+        <label for="lic-vinc-nome" class="lic-label">Seu nome</label>
+        <input type="text" id="lic-vinc-nome" autocomplete="name" />
+        <label for="lic-vinc-email" class="lic-label">Seu e-mail</label>
+        <input type="email" id="lic-vinc-email" autocomplete="email" placeholder="voce@exemplo.com" />
+      </div>
+      <div id="lic-demo" class="lic-form" role="tabpanel" aria-labelledby="lic-op-demo" hidden>
+        <p class="hint lic-demo-txt" id="lic-demo-txt">Experimente por 7 dias, sem pagar: até 1 orçamento e 5 produtos, e o PDF sai com a marca <span class="produto-nome">Kmada</span>. Enviamos a sua chave de teste para o e-mail abaixo.</p>
+        <label for="lic-demo-nome" class="lic-label">Seu nome</label>
+        <input type="text" id="lic-demo-nome" autocomplete="name" />
+        <label for="lic-demo-email" class="lic-label">Seu e-mail</label>
+        <input type="email" id="lic-demo-email" autocomplete="email" placeholder="voce@exemplo.com" />
+      </div>
+      <div class="lic-msg" id="lic-msg" role="alert" hidden></div>
+      <div id="lic-extra" class="lic-extra" hidden></div>
+      <div id="lic-maquinas" class="lic-maquinas" hidden></div>
+      <div class="lic-acoes">
+        <button class="ghost-btn" id="lic-relogio-btn" hidden>Já corrigi o relógio</button>
+        <button class="ghost-btn" id="lic-tentar" hidden>Tentar de novo</button>
+        <button class="ghost-btn" id="lic-cancelar" hidden>Cancelar</button>
+        <button class="primary-btn" id="lic-demo-iniciar" hidden>Começar teste grátis</button>
+        <button class="primary-btn" id="lic-ativar">Ativar</button>
+      </div>
+      <p class="hint lic-rodape" id="lic-rodape">A ativação precisa de internet. Cada chave vale para até 2 computadores.</p>
+    </div>
+  </div>
+
+  <!-- Balão de ajuda "?" -->
+  <div id="help-pop" class="help-pop" role="tooltip" hidden></div>
+
+  <script src="kmada-shim.js"></script>
+  <script src="js/jspdf.umd.min.js"></script>
+  <script src="js/qrcode.js"></script>
+  <script src="js/nacl-fast.min.js"></script>
+  <script src="produto.js"></script>
+  <script src="marca.js"></script>
+  <script src="numeros.js"></script>
+  <script src="dialogos.js"></script>
+  <script src="licenca-config.js"></script>
+  <script src="planos-config.js"></script>
+  <script src="licenca-core.js"></script>
+  <script src="planos.js"></script>
+  <script src="ajuda-curso.js"></script>
+  <script src="permissoes.js"></script>
+  <script src="orcamento.js"></script>
+  <script src="financeiro.js"></script>
+  <script src="gestao.js"></script>
+  <script src="mensagens.js"></script>
+  <script src="gestao-fin.js"></script>
+  <script src="recibo.js"></script>
+  <script src="backup.js"></script>
+  <script src="ajuda.js"></script>
+  <script src="onboarding.js"></script>
+  <script src="guia.js"></script>
+  <script src="nuvem.js"></script>
+  <script src="fatiador.js"></script>
+  <script src="licenca.js"></script>
+  <script src="atualizacao.js"></script>
+  <script src="app.js"></script>
+  <script src="celular.js"></script>
+  
+</body>
+</html>

@@ -1,0 +1,21 @@
+ARQUIVOS DE MARCA (nomes FIXOS — para trocar o visual, substitua o arquivo mantendo o nome)
+
+Regra de uso: dragão inteiro em UM só lugar (licença); K com cauda no dia a dia (menu, ícones); a palavra K+"mada" em cabeçalhos maiores; logo da Taranto3D só no Sobre.
+As texturas de metal só existem nestes arquivos de logo; a interface do programa continua leve (osso, branco e aço).
+
+logo-kmada.png          DRAGÃO INTEIRO + K de metal, PNG com fundo transparente, 640 px de largura, < 150 KB.
+                        Aparece SÓ na tela de licença/ativação (primeira impressão).
+logo-kmada-palavra.png  K com cauda de dragão + "mada" em metal (sem o dragão inteiro), PNG transparente, 640 px, < 150 KB.
+                        Aparece no passo 1 da abertura (onboarding) e em Configurações > Sobre.
+marca-k.png             K com cauda de dragão, PNG transparente, 128 px (aparece com ~38 px de altura). Aparece no menu lateral,
+                        ao lado do texto "Kmada". Use a partir de 32 px de altura; abaixo disso perde a cauda.
+taranto3d.png           Logo da TARANTO3D (escudo de dragão + nome, vertical), PNG transparente, 320 x 340 px, 27 KB (aparece com 160 px de largura).
+                        Aparece SÓ em Configurações > Sobre, à direita do bloco da marca, sob a palavra "por". No menu, na licença, na abertura e
+                        na Ajuda fica só o texto "por Taranto3D" (decisão do dono). Para trocar: substitua o arquivo mantendo o nome. Se apagar o
+                        arquivo, o Sobre volta a mostrar só o texto. (O código só mostra o logo em contêineres marcados com
+                        data-marca-assinatura="logo" em app.js; hoje só o Sobre.)
+
+Os textos da marca (assinatura "Taranto3D", subnome) e os nomes dos arquivos estão em ../marca.js.
+As cores estão em ../app.css (bloco :root > "Paleta da marca").
+O ícone da janela está em ../icons/appIcon.png (256 px, K com cauda sobre fundo grafite arredondado) e o ícone pequeno em ../icons/favicon.png (64 px).
+Os arquivos antigos k-lite.svg e k-lite-escuro.svg (K de escamas) NÃO são mais usados: podem ser apagados.
