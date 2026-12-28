@@ -4,6 +4,7 @@
 //  - Esconde o que só faz sentido no computador (pasta dos dados, atualização do .exe).
 //  - Service worker (funciona sem internet depois da primeira abertura) e aviso de nova versão.
 //  - Dica de "Adicionar à tela inicial".
+//  - Avisos de "assinatura vencendo" (notificação push sem conteúdo; o texto é montado pelo service worker).
 // ============================================================
 (function () {
   // ---------- Premium
@@ -92,6 +93,141 @@
   let _tt = 0;
   new MutationObserver(() => { if (_tt) return; _tt = setTimeout(() => { _tt = 0; try { trocaTexto(document.body); } catch (e) { /* ignora */ } }, 60); })
     .observe(document.body, { childList: true, subtree: true, characterData: true });
+
+  // ---------- avisos no celular (notificação "assinatura vencendo"): card em Configurações
+  // O servidor manda um push VAZIO e o service worker (sw.js) monta o texto. Aqui: pedir permissão, criar a inscrição e registrar no servidor.
+  // Escondido quando o servidor ainda não tem as chaves, quando o navegador não suporta ou quando o plano não é Premium.
+  const AV = { servidor: null, checadoEm: 0, ocupado: false, msg: '', chave: '' };
+  const avIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const avInstalado = () => !!(window.matchMedia && (matchMedia('(display-mode: standalone)').matches || window.navigator.standalone));
+  const avSuporta = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol !== 'file:';
+  const avB64ParaU8 = (t) => { const p = '='.repeat((4 - (t.length % 4)) % 4); const b = atob((t + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+  const avEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const avAtivo = () => !!(localCfg && localCfg.avisos && localCfg.avisos.ativo);
+  async function avServidor(forcar) {
+    if (!forcar && AV.servidor !== null && Date.now() - AV.checadoEm < 10 * 60 * 1000) return AV.servidor;
+    if (typeof licencaApi !== 'function') return false;
+    const r = await licencaApi('/v1/push/chave', {}, 8000);
+    AV.checadoEm = Date.now();
+    if (r && r.j && r.j.ok && r.j.disponivel && typeof r.j.chavePublica === 'string') { AV.servidor = true; AV.chave = r.j.chavePublica; }
+    else if (r && r.rede) { AV.servidor = AV.servidor === true ? true : null; AV.checadoEm = Date.now() - 9 * 60 * 1000; }   // sem rede: tenta de novo daqui a 1 min
+    else AV.servidor = false;
+    return AV.servidor;
+  }
+  async function avRegistrarNoServidor(sub) {
+    const chave = localCfg.licenca && localCfg.licenca.chave; if (!chave) return { ok: false, mensagem: 'Ative a licença neste celular primeiro.' };
+    const id = await licencaIdMaquina();
+    const r = await licencaApi('/v1/push/assinar', licencaCorpo(chave, id, { subscription: sub.toJSON() }), 15000);
+    if (r.rede) return { ok: false, mensagem: 'Sem conexão com o servidor. Tente de novo quando estiver com internet.' };
+    if (r.j && r.j.ok) return { ok: true };
+    const m = { requer_premium: 'Os avisos são do plano Premium.', limite_aparelhos: 'Já há 5 aparelhos recebendo avisos nesta chave. Desligue em outro para ligar aqui.', endpoint_invalido: 'Este navegador usa um serviço de notificações que o Kmada não aceita.', push_indisponivel: 'Os avisos ainda não estão disponíveis no servidor.', maquina_nao_registrada: 'Este celular não está ativado nesta chave. Ative de novo e tente outra vez.' }[r.j && r.j.codigo];
+    return { ok: false, mensagem: m || (r.j && r.j.mensagem) || 'Não consegui ligar os avisos agora. Tente de novo mais tarde.' };
+  }
+  async function avLigar() {
+    if (AV.ocupado) return; AV.ocupado = true; AV.msg = ''; avRender(true);
+    let sub = null;
+    try {
+      if (!avSuporta()) throw new Error('Este navegador não permite avisos.');
+      const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (perm !== 'granted') { AV.msg = perm === 'denied' ? 'As notificações estão bloqueadas para o Kmada. Libere nas configurações do navegador ou do celular e tente de novo.' : 'Você não permitiu as notificações. Toque em “Ativar” de novo e escolha “Permitir”.'; return; }
+      if (!(await avServidor(true))) { AV.msg = 'Os avisos ainda não estão disponíveis no servidor.'; return; }
+      const reg = await navigator.serviceWorker.ready;
+      sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: avB64ParaU8(AV.chave) });
+      const r = await avRegistrarNoServidor(sub);
+      if (!r.ok) { AV.msg = r.mensagem; try { await sub.unsubscribe(); } catch (e) { /* ignora */ } return; }
+      localCfg.avisos = { ativo: true, endpoint: sub.endpoint, em: new Date().toISOString(), ultimaSync: Date.now() }; await salvarLocalCfg();
+      AV.msg = 'Avisos ligados.';
+    } catch (e) {
+      AV.msg = e && e.name === 'NotAllowedError' ? 'O navegador não deixou ligar os avisos (permissão negada).' : /service|push/i.test(String(e && e.message)) ? 'Este navegador não conseguiu criar a inscrição de avisos. Tente de novo mais tarde.' : (e && e.message) || 'Não consegui ligar os avisos.';
+      try { if (sub && !avAtivo()) await sub.unsubscribe(); } catch (x) { /* ignora */ }
+    } finally { AV.ocupado = false; avRender(true); }
+  }
+  async function avDesligar() {
+    if (AV.ocupado) return; AV.ocupado = true; AV.msg = ''; avRender(true);
+    try {
+      const chave = localCfg.licenca && localCfg.licenca.chave;
+      if (chave) { try { const id = await licencaIdMaquina(); await licencaApi('/v1/push/cancelar', licencaCorpo(chave, id, {}), 10000); } catch (e) { /* o servidor limpa sozinho depois */ } }
+      try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) { /* ignora */ }
+      localCfg.avisos = { ativo: false }; await salvarLocalCfg(); AV.msg = 'Avisos desligados neste celular.';
+    } finally { AV.ocupado = false; avRender(true); }
+  }
+  async function avTestar() {
+    try { const reg = await navigator.serviceWorker.ready; await reg.showNotification('Kmada', { body: 'Os avisos estão funcionando neste celular.', icon: 'icons/icon-192.png', tag: 'kmada-teste' }); AV.msg = 'Mandei um aviso de teste. Se não apareceu, veja as configurações de notificação do celular.'; }
+    catch (e) { AV.msg = 'Não consegui mostrar o aviso de teste.'; }
+    avRender(true);
+  }
+  // Mantém a inscrição em dia: o navegador pode trocar o endereço dela; reenvia ao servidor ao abrir e 1x por semana.
+  let avSincronizando = false;
+  async function avManter() {
+    if (!avAtivo() || avSincronizando || !avSuporta() || !localCfg.licenca || !localCfg.licenca.chave) return;
+    avSincronizando = true;
+    try {
+      if (Notification.permission !== 'granted') { localCfg.avisos = { ativo: false }; await salvarLocalCfg(); return; }   // o usuário bloqueou depois: o card volta a oferecer "Ativar"
+      if (!(await avServidor(false))) return;
+      const reg = await navigator.serviceWorker.ready; let sub = await reg.pushManager.getSubscription();
+      const velho = Date.now() - (localCfg.avisos.ultimaSync || 0) > 7 * 86400000;
+      if (sub && sub.endpoint === localCfg.avisos.endpoint && !velho) return;
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: avB64ParaU8(AV.chave) });
+      const r = await avRegistrarNoServidor(sub);
+      if (r.ok) { localCfg.avisos.endpoint = sub.endpoint; localCfg.avisos.ultimaSync = Date.now(); await salvarLocalCfg(); }
+    } catch (e) { /* tenta de novo na próxima abertura */ } finally { avSincronizando = false; }
+  }
+  let avUltimo = '';
+  function avRender(forcar) {
+    const sobre = document.getElementById('cfg-sobre'); if (!sobre) return;
+    let sec = document.getElementById('cfg-avisos');
+    const esconder = () => { if (sec) sec.hidden = true; const c = document.querySelector('.g-chip[data-goto="cfg-avisos"]'); if (c) c.hidden = true; };
+    let p = null; try { p = celularPlanoReal(); } catch (e) { p = null; }
+    const premium = !!(p && p.nivel === 'premium' && !p.somenteLeitura);
+    if (!premium || (localCfg && localCfg.licenca && !localCfg.licenca.token)) return esconder();
+    const suporta = avSuporta();
+    if (!suporta && !(avIOS && !avInstalado())) return esconder();
+    if (suporta && AV.servidor === false && !avAtivo()) return esconder();
+    if (suporta && AV.servidor === null && !avAtivo()) return esconder();                       // ainda não sabemos (sem rede ou checando)
+    const perm = suporta ? Notification.permission : 'default';
+    const chaveEstado = [premium, suporta, AV.servidor, perm, avAtivo(), AV.ocupado, AV.msg].join('|');
+    if (!forcar && sec && !sec.hidden && chaveEstado === avUltimo) return;
+    avUltimo = chaveEstado;
+    if (!sec) {
+      sec = document.createElement('section'); sec.className = 'card wide'; sec.id = 'cfg-avisos';
+      sec.innerHTML = '<h2>Avisos no celular <span class="selo-premium">Premium</span></h2><div id="avisos-conteudo"></div>';
+      sobre.parentNode.insertBefore(sec, sobre);
+    }
+    sec.hidden = false;
+    let chip = document.querySelector('.g-chip[data-goto="cfg-avisos"]');
+    if (!chip) { const base = document.querySelector('.g-chip[data-goto="cfg-sobre"]'); if (base) { chip = base.cloneNode(true); chip.dataset.goto = 'cfg-avisos'; chip.textContent = 'Avisos'; base.parentNode.insertBefore(chip, base); } }
+    if (chip) chip.hidden = false;
+    const box = sec.querySelector('#avisos-conteudo');
+    const msg = AV.msg ? `<div class="g-alert ${/ligados\.|teste|desligados/.test(AV.msg) ? 'g-alert-ok' : 'g-alert-amber'}" role="status">${avEsc(AV.msg)}</div>` : '';
+    let h = '';
+    if (!suporta) {
+      h = `<p class="hint">No iPhone os avisos só funcionam com o Kmada instalado na Tela de Início (iOS 16.4 ou mais novo): toque em <strong>Compartilhar</strong> → <strong>Adicionar à Tela de Início</strong>, abra o Kmada por lá e volte aqui.</p>`;
+    } else if (avAtivo() && perm === 'granted') {
+      h = `${msg}<p>Você receberá um aviso <strong>7 dias</strong> e <strong>1 dia</strong> antes do seu Premium vencer, por volta das 9h. O mesmo aviso também vai para o seu e-mail.</p>
+        <div class="storage-actions"><button type="button" class="ghost-btn small" id="avisos-testar">Mandar um aviso de teste</button><button type="button" class="ghost-btn small" id="avisos-desligar"${AV.ocupado ? ' disabled' : ''}>Desligar avisos</button></div>`;
+    } else if (perm === 'denied') {
+      h = `${msg}<p class="hint">As notificações estão <strong>bloqueadas</strong> para o Kmada neste celular. Para ligar os avisos, libere em Configurações do celular (ou do navegador) → Notificações → Kmada, e volte aqui.</p>`;
+    } else {
+      h = `${msg}<p>Receba uma notificação antes do seu Premium vencer (7 dias e 1 dia antes, por volta das 9h), para não perder o acesso ao celular e à sincronização. O aviso também vai para o seu e-mail.</p>
+        <div class="storage-actions"><button type="button" class="primary-btn" id="avisos-ligar"${AV.ocupado ? ' disabled' : ''}>${AV.ocupado ? 'Ligando…' : 'Ativar avisos de vencimento'}</button></div>
+        <p class="hint">O aviso não leva nenhum dado seu: o servidor só avisa o celular, e o texto é montado aqui.</p>`;
+    }
+    box.innerHTML = h;
+    const q = (id) => box.querySelector(id);
+    if (q('#avisos-ligar')) q('#avisos-ligar').addEventListener('click', avLigar);
+    if (q('#avisos-desligar')) q('#avisos-desligar').addEventListener('click', avDesligar);
+    if (q('#avisos-testar')) q('#avisos-testar').addEventListener('click', avTestar);
+  }
+  async function avCiclo() {
+    try {
+      let p = null; try { p = celularPlanoReal(); } catch (e) { p = null; }
+      if (p && p.nivel === 'premium' && !p.somenteLeitura && avSuporta() && localCfg && localCfg.licenca && localCfg.licenca.token) { await avServidor(false); avManter(); }
+      avRender(false);
+    } catch (e) { /* ignora */ }
+  }
+  setInterval(avCiclo, 2500);
+  window.celularAvisosRender = () => avRender(true);
 
   // ---------- service worker + nova versão
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
