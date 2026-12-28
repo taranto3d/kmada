@@ -495,9 +495,70 @@ async function nuvemDesligarLocal() {
   nuvemMostrar('desligada', '');
 }
 
+
+// ---------------------------------------------------------------- acesso pelo celular / navegador (Configurações)
+// Premium: mostra o endereço do Kmada na web (celular, MacBook, tablet, qualquer navegador) + QR code + o passo a passo.
+// Quem não é Premium vê uma apresentação do recurso e o botão para conhecer o plano. Dentro do próprio app web o cartão não aparece.
+const KMADA_APP_WEB_URL = 'https://taranto3d.github.io/kmada/app/';
+function acessoWebQrSvg(url) {
+  try {
+    if (typeof qrcode !== 'function') return '';
+    const q = qrcode(0, 'M'); q.addData(url); q.make();
+    const n = q.getModuleCount(), m = 2, t = n + m * 2; let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
+    return `<svg viewBox="0 0 ${t} ${t}" width="168" height="168" role="img" aria-label="QR code para abrir o Kmada no celular" shape-rendering="crispEdges"><rect width="${t}" height="${t}" fill="#fff"/><path d="${d}" fill="#111"/></svg>`;
+  } catch (e) { return ''; }
+}
+async function acessoWebAbrir() {
+  try { if (typeof planoAbrirUrl === 'function') { if (await planoAbrirUrl(KMADA_APP_WEB_URL)) return; } else await Neutralino.os.open(KMADA_APP_WEB_URL); }
+  catch (e) { /* planoAbrirUrl já avisa */ }
+}
+async function acessoWebCopiar() {
+  let ok = false;
+  try { await navigator.clipboard.writeText(KMADA_APP_WEB_URL); ok = true; } catch (e) {
+    try { const ta = document.createElement('textarea'); ta.value = KMADA_APP_WEB_URL; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); } catch (e2) { ok = false; }
+  }
+  if (typeof avisoToast === 'function') avisoToast(ok ? 'Endereço copiado.' : 'Não consegui copiar. Selecione o endereço e copie com Ctrl+C.', ok ? 'ok' : 'aviso');
+}
+function acessoWebRender() {
+  const box = document.getElementById('acesso-web-conteudo'); if (!box) return;
+  const sec = document.getElementById('cfg-acesso-web');
+  if (document.documentElement.classList.contains('web-mode')) { if (sec) sec.hidden = true; return; }   // já estamos no navegador
+  const premium = typeof recursoLiberado === 'function' ? recursoLiberado('nuvem') && !(typeof leituraAtiva === 'function' && leituraAtiva()) : false;
+  const nome = nuvemEsc(typeof PRODUTO !== 'undefined' ? PRODUTO.nome : 'Kmada');
+  if (!premium) {
+    const h0 = `<div class="recurso-painel" role="note"><div class="recurso-painel-txt"><strong>${typeof recursoSeloHtml === 'function' ? recursoSeloHtml() : ''} Seu ${nome} no celular, no MacBook e em qualquer navegador</strong>
+      <p>Abra os seus orçamentos, clientes e pedidos de qualquer lugar: no celular na frente do cliente, no MacBook, no tablet ou em outro computador. Sem instalar nada, com os mesmos dados do computador, sempre sincronizados e criptografados. Exclusivo do plano Premium.</p></div>
+      ${typeof planoTemLink === 'function' && planoTemLink() ? `<button type="button" class="primary-btn small" data-plano-acao="premium">${nuvemEsc(typeof recursoRotuloBotao === 'function' ? recursoRotuloBotao() : 'Conhecer o Premium')}</button>` : ''}</div>`;
+    if (box._h === h0) return; box._h = h0; box.innerHTML = h0;
+    if (typeof planoLigarAcoes === 'function') planoLigarAcoes(box);
+    return;
+  }
+  const faltaLigar = !nuvemAtiva();
+  const h1 = `<p class="hint">O ${nome} também funciona no navegador — no <strong>celular, MacBook, tablet</strong> ou em qualquer computador, sem instalar nada. Seus dados vêm da sincronização na nuvem (criptografada).</p>
+    <div class="acesso-web-grade">
+      <div class="acesso-web-qr">${acessoWebQrSvg(KMADA_APP_WEB_URL)}<small>Aponte a câmera do celular</small></div>
+      <div class="acesso-web-info">
+        <div class="field-row"><label for="acesso-web-url">Endereço</label><input type="text" id="acesso-web-url" readonly value="${nuvemEsc(KMADA_APP_WEB_URL)}" /></div>
+        <div class="storage-actions"><button class="primary-btn small" id="acesso-web-abrir">Abrir no navegador</button><button class="ghost-btn small" id="acesso-web-copiar">Copiar endereço</button></div>
+        <ol class="acesso-web-passos">
+          <li>${faltaLigar ? '<strong>Ligue a sincronização na nuvem</strong> no cartão logo abaixo (é ela que leva os dados para o outro aparelho).' : 'Sincronização na nuvem ligada neste computador. ✔'}</li>
+          <li>No outro aparelho, abra o endereço ou o QR code.</li>
+          <li>Informe a <strong>chave de licença</strong> e a <strong>senha de sincronização</strong>.</li>
+        </ol>
+        <p class="hint">Dica: no iPhone use Compartilhar → Adicionar à Tela de Início; no Mac (Safari) use Arquivo → Adicionar ao Dock; no Chrome ou Edge use o ícone de instalar na barra de endereço. Assim abre como um aplicativo.</p>
+      </div>
+    </div>`;
+  if (box._h === h1) return; box._h = h1; box.innerHTML = h1;
+  box.querySelector('#acesso-web-abrir').addEventListener('click', acessoWebAbrir);
+  box.querySelector('#acesso-web-copiar').addEventListener('click', acessoWebCopiar);
+  const u = box.querySelector('#acesso-web-url'); if (u) u.addEventListener('focus', () => u.select());
+}
+
 // ---------------------------------------------------------------- tela (Configurações → Nuvem)
 function nuvemRenderCartao() {
   const box = document.getElementById('nuvem-conteudo'); if (!box) return;
+  acessoWebRender();
   if (typeof recursoLiberado === 'function' && !recursoLiberado('nuvem')) {
     box.innerHTML = (typeof recursoPainelHtml === 'function' ? recursoPainelHtml('nuvem') : '') + '<p class="hint">A sincronização na nuvem é do plano Premium.</p>';
     if (typeof planoLigarAcoes === 'function') planoLigarAcoes(box);
@@ -606,8 +667,11 @@ async function nuvemIniciar() {
     const sec = document.createElement('section'); sec.className = 'card wide'; sec.id = 'cfg-nuvem';
     sec.innerHTML = '<h2>Sincronização na nuvem <span class="selo-premium">Premium</span></h2><div id="nuvem-conteudo"></div>';
     sobre.parentNode.insertBefore(sec, sobre);
+    const web = document.createElement('section'); web.className = 'card wide'; web.id = 'cfg-acesso-web';
+    web.innerHTML = '<h2>Use em qualquer aparelho <span class="selo-premium">Premium</span></h2><div id="acesso-web-conteudo"></div>';
+    sec.parentNode.insertBefore(web, sec);
     const chip = document.querySelector('.g-chip[data-goto="cfg-sobre"]');
-    if (chip) { const c = chip.cloneNode(true); c.dataset.goto = 'cfg-nuvem'; c.textContent = 'Nuvem'; chip.parentNode.insertBefore(c, chip); }
+    if (chip) { const w = chip.cloneNode(true); w.dataset.goto = 'cfg-acesso-web'; w.textContent = 'Celular e web'; chip.parentNode.insertBefore(w, chip); const c = chip.cloneNode(true); c.dataset.goto = 'cfg-nuvem'; c.textContent = 'Nuvem'; chip.parentNode.insertBefore(c, chip); }
   }
   const ind0 = document.getElementById('save-indicator');
   if (ind0 && !document.getElementById('nuvem-indicador')) {

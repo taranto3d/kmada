@@ -47,8 +47,8 @@ const PLANOS_RECURSOS = {
     inclui: ['tipo e origem', 'filtros e ordens', 'ranking de compras', '“Para reativar”'] },
   fatiador: { nome: 'Importar do fatiador', desc: 'Escolha o arquivo do fatiador (.gcode ou .3mf fatiado, de Bambu Studio, Orca, PrusaSlicer ou Cura) e o programa preenche sozinho o tempo de impressão, as gramas, o material, as peças da placa e a miniatura.',
     inclui: ['botão “Importar do fatiador” no produto', '.gcode e .3mf fatiado', 'tempo, gramas, material e miniatura'] },
-  nuvem: { nome: 'Sincronização na nuvem e celular', desc: 'Use o Kmada no celular e em mais de um computador com os mesmos dados, sincronizados sozinhos. A cópia na nuvem é criptografada com uma senha que só você conhece, e você pode desligar e apagá-la quando quiser.',
-    inclui: ['sincronização automática entre aparelhos', 'acesso pelo celular', 'pergunta qual versão manter se o mesmo item for alterado nos dois lados'] },
+  nuvem: { nome: 'Sincronização na nuvem e celular', desc: 'Use o Kmada no celular, no MacBook, no navegador de qualquer aparelho e em mais de um computador com os mesmos dados, sincronizados sozinhos. A cópia na nuvem é criptografada com uma senha que só você conhece, e você pode desligar e apagá-la quando quiser.',
+    inclui: ['sincronização automática entre aparelhos', 'acesso pelo celular, MacBook e navegador', 'pergunta qual versão manter se o mesmo item for alterado nos dois lados'] },
   gestao: { nome: 'Configurações de gestão', desc: 'Metas, limite do MEI, prazos de cobrança e reativação e modelos de mensagem. Fazem parte da gestão de vendas.', inclui: ['Configurações → Gestão e metas'] },
 };
 // Quais recursos cada nível libera. Nível desconhecido já vira 'basico' em planoAtual(); sem licença (nivel nulo) não restringe (o app nem abre).
@@ -114,10 +114,10 @@ function planosCfg() { return (typeof PLANOS_CONFIG !== 'undefined' && PLANOS_CO
 function planoUrlOk(u) { return typeof u === 'string' && /^https:\/\/[^\s]+$/i.test(u.trim()); }
 const PLANOS_OPCOES = [
   { chave: 'basico', titulo: 'Básico mensal', nivel: 'basico', desc: 'Calcular e orçar; PDF com a marca' },
-  { chave: 'premium', titulo: 'Premium mensal', nivel: 'premium', desc: 'Gestão de vendas; nuvem e celular; PDF sem a marca' },
+  { chave: 'premium', titulo: 'Premium mensal', nivel: 'premium', desc: 'Gestão de vendas; nuvem, celular e navegador; PDF sem a marca' },
   { chave: 'basicoAnual', titulo: 'Básico anual', nivel: 'basico', desc: 'Calcular e orçar; PDF com a marca' },
-  { chave: 'premiumAnual', titulo: 'Premium anual', nivel: 'premium', desc: 'Gestão de vendas; nuvem e celular; PDF sem a marca' },
-  { chave: 'vitalicio', titulo: 'Premium vitalício', nivel: 'premium', desc: 'Pagamento único; gestão de vendas; nuvem e celular; PDF sem a marca' },
+  { chave: 'premiumAnual', titulo: 'Premium anual', nivel: 'premium', desc: 'Gestão de vendas; nuvem, celular e navegador; PDF sem a marca' },
+  { chave: 'vitalicio', titulo: 'Premium vitalício', nivel: 'premium', desc: 'Pagamento único; gestão de vendas; nuvem, celular e navegador; PDF sem a marca' },
 ];
 // Opções que o dono configurou (link https válido). Vazio = nenhuma → nenhum botão "Assinar" aparece.
 function planosLinksDisponiveis() {
