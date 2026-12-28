@@ -511,6 +511,6 @@ function bindConfigGestao() {
 function renderConfigGestaoTextoMei() {
   const sug = document.getElementById('gcfg-mei-sugestao'); if (!sug || !state.gestao) return;
   const ano = Number(finHoje().slice(0, 4));
-  sug.textContent = `Sugestão para ${ano}: ${orcMoeda(finMeiLimiteSugerido(ano))}. Valores previstos em lei: R$ 81.000 até 2026; R$ 110.000 em 2027 e R$ 140.000 a partir de 2028 (Lei Complementar nº 238/2026). ${state.gestao.meiLimite > 0 ? 'Você digitou um valor próprio: ele vale para todos os anos.' : 'Deixando vazio, o painel usa a sugestão de cada ano.'} Confira o valor vigente no Portal do Empreendedor ou com o seu contador.`;
+  sug.textContent = `Sugestão para ${ano}: ${orcMoeda(finMeiLimiteSugerido(ano))}. Valores usados no curso: R$ 81.000 até 2026; R$ 110.000 em 2027 e R$ 140.000 a partir de 2028. É só uma estimativa: confira o limite vigente com o seu contador ou no Portal do Empreendedor. ${state.gestao.meiLimite > 0 ? 'Você digitou um valor próprio: ele vale para todos os anos.' : 'Deixando vazio, o painel usa a sugestão de cada ano.'} Confira o valor vigente no Portal do Empreendedor ou com o seu contador.`;
 }
 bindConfigGestao();

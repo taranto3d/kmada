@@ -268,7 +268,7 @@ function finDespesasPorCategoriaC(ym) {
 
 // ---------------- MEI ----------------
 // Limites do curso (Trilha 1 · Módulo 8, aula 8.1; Trilha 2 · Módulo 5, aula 5.1): R$ 81.000 até 2026;
-// pela Lei Complementar nº 238/2026: R$ 110.000 em 2027 e R$ 140.000 a partir de 2028. É só uma SUGESTÃO:
+// (valores do curso, sem citar norma: confirmar a lei vigente): R$ 110.000 em 2027 e R$ 140.000 a partir de 2028. É só uma SUGESTÃO:
 // o campo em Configurações é editável e o aluno deve conferir o valor vigente.
 function finMeiLimiteSugerido(ano) { return ano <= 2026 ? 81000 : (ano === 2027 ? 110000 : 140000); }
 function finMeiLimite(ano) {

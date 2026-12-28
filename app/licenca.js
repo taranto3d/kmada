@@ -400,8 +400,51 @@ function licencaOcupado(sim) {
   _licOcupado = !!sim;
   for (const i of LIC_BOTOES) licQ(i).disabled = !!sim;
   licQ('lic-op-chave').disabled = !!sim; licQ('lic-op-demo').disabled = !!sim;
-  licQ('lic-ativar').textContent = sim && !_licDemoAtivo ? 'Aguarde…' : 'Ativar';
-  licQ('lic-demo-iniciar').textContent = sim && _licDemoAtivo ? 'Aguarde…' : 'Começar teste grátis';
+  licQ('lic-ativar').textContent = sim && !_licDemoAtivo ? 'Aguarde…' : (_licCodigo === 'vinculo' ? 'Confirmar código' : 'Ativar');
+  licQ('lic-demo-iniciar').textContent = sim && _licDemoAtivo ? 'Aguarde…' : (_licCodigo === 'demo' ? 'Confirmar código' : 'Começar teste grátis');
+}
+
+// ---- Confirmação do e-mail por código de 6 dígitos (servidor v2.2): teste grátis e chave de cortesia. O campo é criado aqui (sem mexer no index.html).
+let _licCodigo = null;        // null | 'demo' | 'vinculo' — qual pedido está esperando o código
+function licencaCodigoBox() {
+  let b = licQ('lic-codigo-box'); if (b) return b;
+  b = document.createElement('div'); b.id = 'lic-codigo-box'; b.className = 'lic-form'; b.hidden = true;
+  const l = document.createElement('label'); l.className = 'lic-label'; l.setAttribute('for', 'lic-codigo'); l.textContent = 'Código de 6 dígitos (enviado para o seu e-mail)';
+  const i = document.createElement('input'); i.type = 'text'; i.id = 'lic-codigo'; i.inputMode = 'numeric'; i.maxLength = 6; i.autocomplete = 'one-time-code'; i.placeholder = '000000'; i.spellcheck = false;
+  i.addEventListener('input', () => { i.value = i.value.replace(/\D/g, '').slice(0, 6); licencaMarcarCampo('lic-codigo', false); });
+  i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (_licCodigo === 'vinculo') licencaTentarAtivar(); else licencaIniciarDemo(); } });
+  b.appendChild(l); b.appendChild(i);
+  licQ('lic-msg').parentNode.insertBefore(b, licQ('lic-msg'));
+  return b;
+}
+function licencaTravarCampos(sim) { for (const id of ['lic-demo-nome', 'lic-demo-email', 'lic-vinc-nome', 'lic-vinc-email', 'lic-chave']) { const el = licQ(id); if (el) el.readOnly = !!sim; } }
+function licencaCodigoFechar() {
+  _licCodigo = null; licencaTravarCampos(false);
+  const b = licQ('lic-codigo-box'); if (b) { b.hidden = true; licQ('lic-codigo').value = ''; licencaMarcarCampo('lic-codigo', false); }
+  licQ('lic-ativar').textContent = 'Ativar'; licQ('lic-demo-iniciar').textContent = 'Começar teste grátis';
+}
+function licencaCodigoAbrir(tipo, mensagem) {
+  _licCodigo = tipo; licencaTravarCampos(true);
+  const b = licencaCodigoBox(); b.hidden = false; licQ('lic-codigo').value = '';
+  licQ('lic-ativar').textContent = tipo === 'vinculo' ? 'Confirmar código' : 'Ativar'; licQ('lic-demo-iniciar').textContent = tipo === 'demo' ? 'Confirmar código' : 'Começar teste grátis';
+  licencaMostrarMsg(mensagem || 'Enviamos um código de 6 dígitos para o seu e-mail. Digite-o abaixo. Não chegou? Confira a caixa de spam.', 'info');
+  licencaExtras([
+    { texto: 'Reenviar código', fn: () => { licQ('lic-codigo').value = ''; if (tipo === 'vinculo') licencaTentarAtivar(true); else licencaIniciarDemo(true); } },
+    { texto: 'Mudar e-mail', fn: () => { licencaCodigoFechar(); licencaExtras([]); licencaMostrarMsg('', 'erro'); const alvo = licQ(tipo === 'vinculo' ? 'lic-vinc-email' : 'lic-demo-email'); if (alvo) alvo.focus(); } },
+  ]);
+  licQ('lic-codigo').focus();
+}
+// Lê o código digitado; devolve null (e avisa) se não tiver 6 dígitos.
+function licencaLerCodigo() {
+  const c = licQ('lic-codigo').value.replace(/\D/g, '');
+  if (c.length !== 6) { licencaMarcarCampo('lic-codigo', true); licencaMostrarMsg('Digite os 6 dígitos do código que enviamos para o seu e-mail.', 'erro'); licQ('lic-codigo').focus(); return null; }
+  return c;
+}
+// Resposta 400 codigo_invalido: mostra quantas tentativas restam.
+function licencaMsgCodigoInvalido(j) {
+  const n = Number(j && j.tentativasRestantes);
+  licencaMarcarCampo('lic-codigo', true);
+  return (n > 0 ? `Código incorreto. Você ainda tem ${n} ${n === 1 ? 'tentativa' : 'tentativas'}.` : 'Código inválido ou expirado. Use “Reenviar código” para receber um novo.');
 }
 function licencaExtras(botoes) {
   const box = licQ('lic-extra'); box.textContent = '';
@@ -422,7 +465,7 @@ function licencaEscolherOpcao(op, semFoco) {
   licQ('lic-demo').hidden = !(pedeChave && _licDemoAtivo);
   licQ('lic-ativar').hidden = !pedeChave || _licDemoAtivo;
   licQ('lic-demo-iniciar').hidden = !(pedeChave && _licDemoAtivo);
-  licQ('lic-vinculo').hidden = true; _licVinculo = false;
+  licQ('lic-vinculo').hidden = true; _licVinculo = false; licencaCodigoFechar();
   licQ('lic-recuperar-box').hidden = true;
   licQ('lic-perdi').hidden = !pedeChave || _licDemoAtivo;
   licencaMostrarMsg('', 'erro'); licencaExtras([]);
@@ -452,7 +495,7 @@ function licencaAbrirTela(o) {
   licQ('lic-op-chave').disabled = false; licQ('lic-op-demo').disabled = false;
   licQ('lic-demo-nome').value = ''; licQ('lic-demo-email').value = '';
   licencaMarcarCampo('lic-demo-nome', false); licencaMarcarCampo('lic-demo-email', false);
-  licQ('lic-vinc-nome').value = ''; licQ('lic-vinc-email').value = '';
+  licQ('lic-vinc-nome').value = ''; licQ('lic-vinc-email').value = ''; licencaCodigoFechar();
   const subs = {
     ativar: comOpcoes ? 'Como você quer começar?' : (o.mensagem ? 'Para continuar, ative o programa com a sua chave de licença.' : 'Ative o programa com a chave de licença que você recebeu por e-mail.'),
     trocar: 'Digite a nova chave de licença para ativar este computador.',
@@ -536,7 +579,9 @@ function licencaBotoesFim(info) {   // botões "Assinar" (se houver link) e "Ver
 function licencaMsgFalhaSuave(r) {
   if (r.rede) return 'Sem conexão com o servidor de licenças. Verifique a sua internet e tente de novo.';
   if (r.status === 429) {
+    if (r.j && r.j.codigo === 'limite_diario' && r.j.mensagem) return r.j.mensagem;
     const seg = Number(r.j && r.j.aguardarSegundos);
+    if (seg >= 7200) return 'Muitas tentativas por hoje. Tente de novo mais tarde ou amanhã, ou fale com o suporte.';
     const quando = seg > 0 ? ` Tente de novo em cerca de ${seg >= 120 ? Math.ceil(seg / 60) + ' minutos' : (seg >= 60 ? '1 minuto' : 'instantes')}.` : ' Aguarde alguns minutos e tente de novo.';
     return 'Muitas tentativas em pouco tempo.' + quando;
   }
@@ -571,7 +616,7 @@ function licencaMostrarVinculo(j) {
   licQ('lic-vinc-nome').focus();
 }
 
-async function licencaTentarAtivar() {
+async function licencaTentarAtivar(reenviar) {
   if (_licOcupado) return;
   const norm = LicencaCore.normalizarChave(licQ('lic-chave').value);
   if (!norm) {
@@ -588,8 +633,9 @@ async function licencaTentarAtivar() {
     if (nome.length < 2) { licencaMostrarMsg(licencaTextoErro({ codigo: 'nome_invalido' }), 'erro'); licQ('lic-vinc-nome').focus(); return; }
     if (!licencaEmailOk(email)) { licencaMostrarMsg(licencaTextoErro({ codigo: 'email_invalido' }), 'erro'); licQ('lic-vinc-email').focus(); return; }
     extra = { nome, email };
+    if (_licCodigo === 'vinculo' && !reenviar) { const cod = licencaLerCodigo(); if (!cod) return; extra.codigo = cod; }
   }
-  licencaOcupado(true); licencaMostrarMsg('Ativando…', 'ok'); licencaExtras([]);
+  licencaOcupado(true); licencaMostrarMsg(extra.codigo ? 'Conferindo o código…' : 'Ativando…', 'ok'); licencaExtras([]);
   const id = await licencaIdMaquina();
   const r = await licencaApi('/v1/ativar', licencaCorpo(chave, id, extra));
   licencaOcupado(false);
@@ -603,22 +649,26 @@ async function licencaTentarAtivar() {
   const c = r.j.codigo;
   if (c === 'limite_maquinas') { licQ('lic-maquinas').hidden = false; licencaMostrarLimite(r.j); return; }
   licQ('lic-maquinas').hidden = true;
-  if (c === 'requer_vinculo') { licencaMostrarVinculo(r.j); return; }
+  if (c === 'requer_vinculo') { licencaCodigoFechar(); licencaMostrarVinculo(r.j); return; }
+  if (c === 'requer_codigo') { licencaCodigoAbrir('vinculo', `Enviamos um código de 6 dígitos para ${extra.email || 'o seu e-mail'}. Digite-o abaixo para confirmar. Não chegou? Confira a caixa de spam.`); return; }
+  if (c === 'codigo_invalido') { licencaMostrarMsg(licencaMsgCodigoInvalido(r.j), 'erro'); licencaExtras([{ texto: 'Reenviar código', fn: () => licencaTentarAtivar(true) }, { texto: 'Mudar e-mail', fn: () => { licencaCodigoFechar(); licencaExtras([]); licencaMostrarMsg('', 'erro'); licQ('lic-vinc-email').focus(); } }]); licQ('lic-codigo').focus(); return; }
   if (c === 'nome_invalido' || c === 'email_invalido') { licencaMarcarCampo(c === 'nome_invalido' ? 'lic-vinc-nome' : 'lic-vinc-email', true); licencaMostrarMsg(licencaTextoErro(r.j, r.status), 'erro'); return; }
   licencaMostrarMsg(licencaTextoErro(r.j, r.status, 'Não foi possível ativar. Tente de novo.'), 'erro');
   if (c === 'expirada' || c === 'revogada') licencaExtras(licencaBotoesFim({ codigo: c, mensagem: r.j.mensagem || '', nivel: r.j.nivel, fim: r.j.validade, chave }));
 }
 
 // ---- Testar grátis por 7 dias: POST /v1/demo (nome + e-mail). Precisa de internet. Um teste por e-mail e por computador.
-async function licencaIniciarDemo() {
+async function licencaIniciarDemo(reenviar) {
   if (_licOcupado) return;
   const nome = licQ('lic-demo-nome').value.trim(), email = licQ('lic-demo-email').value.trim();
   licencaMarcarCampo('lic-demo-nome', nome.length < 2); licencaMarcarCampo('lic-demo-email', !licencaEmailOk(email));
   if (nome.length < 2) { licencaMostrarMsg(licencaTextoErro({ codigo: 'nome_invalido' }), 'erro'); licQ('lic-demo-nome').focus(); return; }
   if (!licencaEmailOk(email)) { licencaMostrarMsg(licencaTextoErro({ codigo: 'email_invalido' }), 'erro'); licQ('lic-demo-email').focus(); return; }
-  licencaOcupado(true); licencaMostrarMsg('Iniciando o teste grátis…', 'ok'); licencaExtras([]);
+  const corpoDemo = { nome, email };
+  if (_licCodigo === 'demo' && !reenviar) { const cod = licencaLerCodigo(); if (!cod) return; corpoDemo.codigo = cod; }
+  licencaOcupado(true); licencaMostrarMsg(corpoDemo.codigo ? 'Conferindo o código…' : 'Enviando o código para o seu e-mail…', 'ok'); licencaExtras([]);
   const id = await licencaIdMaquina();
-  const r = await licencaApi('/v1/demo', { nome, email, idMaquina: id.hash, nomeMaquina: licencaNomeParaServidor(id), versaoApp: String((typeof PRODUTO !== 'undefined' && PRODUTO.versao) || '') });
+  const r = await licencaApi('/v1/demo', { ...corpoDemo, idMaquina: id.hash, nomeMaquina: licencaNomeParaServidor(id), versaoApp: String((typeof PRODUTO !== 'undefined' && PRODUTO.versao) || '') });
   licencaOcupado(false);
   if (r.rede) {
     // Servidor ANTIGO (sem /v1/demo): o navegador barra a chamada (sem CORS na rota desconhecida) e parece "sem internet". Se o servidor responde à checagem de saúde, é isso.
@@ -637,7 +687,9 @@ async function licencaIniciarDemo() {
     licencaAposSucesso({ demo: true, chaveAlterada: false, chave: a.chave });
     return;
   }
+  if (r.j.ok && r.j.codigoEnviado) { licencaCodigoAbrir('demo', `Enviamos um código de 6 dígitos para ${email}. Digite-o abaixo para começar o teste. Não chegou? Confira a caixa de spam. (Se este e-mail já usou o teste ou já tem licença, nenhum código é enviado: use a opção “Já tenho uma chave”.)`); return; }
   const c = r.j.codigo;
+  if (c === 'codigo_invalido') { licencaMostrarMsg(licencaMsgCodigoInvalido(r.j), 'erro'); licencaExtras([{ texto: 'Reenviar código', fn: () => licencaIniciarDemo(true) }, { texto: 'Mudar e-mail', fn: () => { licencaCodigoFechar(); licencaExtras([]); licencaMostrarMsg('', 'erro'); licQ('lic-demo-email').focus(); } }]); licQ('lic-codigo').focus(); return; }
   if (c === 'nome_invalido' || c === 'email_invalido') { licencaMarcarCampo(c === 'nome_invalido' ? 'lic-demo-nome' : 'lic-demo-email', true); licencaMostrarMsg(licencaTextoErro(r.j, r.status), 'erro'); return; }
   if (c === 'demo_ja_usado') {
     const d = r.j.demo || {};
@@ -839,8 +891,8 @@ function licencaAtualizarEmSegundoPlano() {
   });
 }
 
-licQ('lic-ativar').addEventListener('click', licencaTentarAtivar);
-licQ('lic-demo-iniciar').addEventListener('click', licencaIniciarDemo);
+licQ('lic-ativar').addEventListener('click', () => licencaTentarAtivar());
+licQ('lic-demo-iniciar').addEventListener('click', () => licencaIniciarDemo());
 licQ('lic-tentar').addEventListener('click', () => licencaTentarDeNovo(false));
 licQ('lic-relogio-btn').addEventListener('click', () => licencaTentarDeNovo(true));
 licQ('lic-chave').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); licencaTentarAtivar(); } });

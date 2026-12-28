@@ -2037,6 +2037,9 @@ async function init() {
   // tema claro/escuro: preferência guardada em config-local.json (campo 'tema'; ausente = automático)
   try { if (window.Tema) window.Tema.iniciar(localCfg.tema, (v) => { if (v === 'auto') delete localCfg.tema; else localCfg.tema = v; salvarLocalCfg(); }); } catch (e) { console.error('Falha ao aplicar o tema', e); }
 
+  // 0) Aceite dos Termos de Uso e da Política de Privacidade (antes de qualquer chamada ao servidor)
+  if (typeof aceiteGarantir === 'function') await aceiteGarantir();
+
   // 1) Licença: nada do programa aparece antes de uma chave válida.
   await licencaGarantirAtiva();
 
@@ -2073,6 +2076,7 @@ async function init() {
   }
 
   if (situacao === 'ok' && typeof backupDiarioSeNecessario === 'function') backupDiarioSeNecessario();
+  if (typeof aceiteIniciar === 'function') aceiteIniciar();             // reler os textos em Configurações > Sobre + envio da prova do aceite
   if (typeof atualizacaoIniciar === 'function') atualizacaoIniciar();   // aviso de nova versão (não bloqueia a abertura)
   if (typeof nuvemIniciar === 'function') nuvemIniciar().catch((e) => console.error('Nuvem', e));   // cartão em Configurações e sincronização (se estiver ligada)
   if (!state.onboarding.concluido && !bloquearSalvar && podeEditar()) abrirOnboarding(false);

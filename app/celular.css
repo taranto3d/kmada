@@ -16,3 +16,6 @@
 .celular-mode .sidebar-footer .tema-btn { min-height: 36px; padding: 6px 10px; }
 .celular-mode #btn-orc-abrir-pasta { display: none !important; }
 .celular-mode .toast { top: calc(env(safe-area-inset-top, 0px) + 10px); bottom: auto; left: 12px; right: 12px; max-width: none; }   /* aviso no topo: nunca cobre os botões de baixo */
+.celular-faixa { position: fixed; left: 0; right: 0; bottom: 0; z-index: 300; background: var(--aviso-bg, #fff3dc); color: var(--aviso-texto, #6b4200); border-top: 2px solid var(--k-ambar, #d99a3d); padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); font-size: 13px; line-height: 1.4; display: grid; gap: 8px; }
+.celular-faixa-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.celular-com-faixa .content { padding-bottom: 150px; }

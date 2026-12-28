@@ -7,24 +7,53 @@
 // ============================================================
 (function () {
   // ---------- Premium
-  let gate = null;
+  // Sem Premium (nunca teve): tela de bloqueio. Com dados no aparelho (venceu/cancelou): SOMENTE LEITURA + exportar (os dados são do usuário).
+  let gate = null, faixa = null, leitura = false, origPlano = null;
+  function celularPlanoReal() { return origPlano ? origPlano() : planoAtual(); }
+  function celularInstalarLeitura() {
+    if (origPlano || typeof planoAtual !== 'function') return;
+    origPlano = planoAtual;
+    planoAtual = function () { const p = origPlano(); return leitura && !p.somenteLeitura ? Object.assign({}, p, { somenteLeitura: true, motivo: 'celular_premium' }) : p; };
+    if (typeof planoMensagemLeitura === 'function') {
+      const om = planoMensagemLeitura;
+      planoMensagemLeitura = function (p, curta) { return p && p.motivo === 'celular_premium' ? 'O celular é do plano Premium. Você continua vendo seus dados e pode exportá-los, mas não pode criar nem editar aqui.' : om(p, curta); };
+    }
+  }
+  function celularTemDados() { try { return typeof nuvemLocalVazio === 'function' ? !nuvemLocalVazio() : false; } catch (e) { return false; } }
+  function celularLinkPremium() { return (typeof PLANOS_CONFIG !== 'undefined' && PLANOS_CONFIG.links && (PLANOS_CONFIG.links.premium || PLANOS_CONFIG.links.planos)) || (typeof PRODUTO !== 'undefined' && PRODUTO.paginaPlanos) || ''; }
   function celularVerificarPlano() {
     if (typeof planoAtual !== 'function') return;
     const shell = document.getElementById('app-shell'); if (!shell || shell.hidden) return;
     const lic = document.getElementById('licenca-tela'); if (lic && !lic.hidden) return;
-    let p = null; try { p = planoAtual(); } catch (e) { p = null; }
-    if (!p || !p.nivel) return;
+    celularInstalarLeitura();
+    let p = null; try { p = celularPlanoReal(); } catch (e) { p = null; }
+    if (!p || !p.nivel || p.motivo === 'aceite') return;
     const ok = p.nivel === 'premium' && !p.somenteLeitura;
-    if (ok) { if (gate) { gate.remove(); gate = null; } return; }
+    if (ok) {
+      if (gate) { gate.remove(); gate = null; } if (faixa) { faixa.remove(); faixa = null; }
+      if (leitura) { leitura = false; if (typeof planoAtualizarUI === 'function') planoAtualizarUI(); }
+      return;
+    }
+    const nome = { demo: 'Teste grátis', basico: 'Básico' }[p.nivel] || 'seu plano';
+    if (celularTemDados()) {
+      if (gate) { gate.remove(); gate = null; }
+      if (!leitura) { leitura = true; if (typeof planoAtualizarUI === 'function') planoAtualizarUI(); }
+      if (faixa) return;
+      faixa = document.createElement('div'); faixa.className = 'celular-faixa';
+      faixa.innerHTML = `<div><strong>Somente leitura no celular.</strong> O celular é do plano Premium (o plano desta chave: ${nome}${p.somenteLeitura && p.nivel === 'premium' ? ', vencido' : ''}). Seus dados continuam seus: veja tudo e exporte um backup quando quiser.</div>
+        <div class="celular-faixa-botoes"><button type="button" class="primary-btn small" id="celular-faixa-exportar">Exportar meus dados</button><button type="button" class="ghost-btn small" id="celular-faixa-premium">Conhecer o Premium</button></div>`;
+      document.body.appendChild(faixa); document.body.classList.add('celular-com-faixa');
+      faixa.querySelector('#celular-faixa-exportar').addEventListener('click', () => { const b = document.getElementById('btn-export'); if (b) b.click(); });
+      const bp = faixa.querySelector('#celular-faixa-premium'); const u = celularLinkPremium(); if (!u) bp.hidden = true; else bp.addEventListener('click', () => window.open(u, '_blank'));
+      return;
+    }
     if (gate) return;
     gate = document.createElement('div'); gate.className = 'celular-gate'; gate.setAttribute('role', 'alertdialog');
-    const nome = { demo: 'Teste grátis', basico: 'Básico' }[p.nivel] || 'seu plano';
     gate.innerHTML = `<div class="celular-gate-card"><h2>O Kmada no celular é do plano Premium</h2>
       <p>Com o Premium você usa o Kmada no celular e no computador com os mesmos dados, sempre sincronizados. O plano desta chave é: <strong>${nome}</strong>${p.somenteLeitura && p.nivel === 'premium' ? ' (vencido)' : ''}.</p>
       <div class="celular-gate-botoes"><button type="button" class="primary-btn" id="celular-gate-planos">Conhecer o Premium</button><button type="button" class="ghost-btn" id="celular-gate-chave">Usar outra chave</button></div></div>`;
     document.body.appendChild(gate);
-    const url = (typeof PLANOS_CONFIG !== 'undefined' && PLANOS_CONFIG.links && (PLANOS_CONFIG.links.premium || PLANOS_CONFIG.links.planos)) || (typeof PRODUTO !== 'undefined' && PRODUTO.paginaPlanos) || '';
-    const b = gate.querySelector('#celular-gate-planos'); if (!url) b.hidden = true; else b.addEventListener('click', () => window.open(url, '_blank'));
+    const b = gate.querySelector('#celular-gate-planos'); const url = celularLinkPremium(); if (!url) b.hidden = true; else b.addEventListener('click', () => window.open(url, '_blank'));
     gate.querySelector('#celular-gate-chave').addEventListener('click', async () => {
       try { delete localCfg.licenca; await salvarLocalCfg(); } catch (e) { /* ignora */ }
       location.reload();
