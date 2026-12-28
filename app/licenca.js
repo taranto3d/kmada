@@ -103,7 +103,9 @@ async function licencaIdMaquina(refazer) {
   _licIdMaq = { hash: hashFraco(), nome, fraco: true };
   return _licIdMaq;
 }
-const licencaNomeParaServidor = (id) => (id.nome + (id.fraco ? ' (id fraco)' : '')).slice(0, 60);
+// No app web (navegador/celular) não existe identificador do Windows: o id próprio do aparelho é o normal, não um defeito.
+const licencaEmNavegador = () => document.documentElement.classList.contains('web-mode');
+const licencaNomeParaServidor = (id) => (id.nome + (id.fraco && !licencaEmNavegador() ? ' (id fraco)' : '')).slice(0, 60);
 
 // ---------------------------------------------------------------- rede
 async function licencaApi(caminho, corpo, ms) {
@@ -383,7 +385,7 @@ async function licencaGarantirAtiva() {
       mensagem = cfg2.bloqueio.mensagem || '';
       if (cfg2.bloqueio.codigo === 'maquina_nao_registrada') { modo = 'ativar'; prefill = cfg2.chave; } else { modo = 'bloqueio'; prefill = cfg2.chave; }
     }
-    else if (av.codigo === 'outra_maquina' && id.fraco) { modo = 'conexao'; mensagem = 'Não foi possível identificar este computador agora (a leitura do identificador do Windows falhou). Feche e abra o programa de novo; se continuar, fale com o suporte.'; }
+    else if (av.codigo === 'outra_maquina' && id.fraco && !licencaEmNavegador()) { modo = 'conexao'; mensagem = 'Não foi possível identificar este computador agora (a leitura do identificador do Windows falhou). Feche e abra o programa de novo; se continuar, fale com o suporte.'; }
     else if (av.codigo === 'outra_maquina' || av.codigo === 'token_invalido' || av.codigo === 'semChave') mensagem = av.mensagem;
   }
   return new Promise((resolve) => { licencaAbrirTela({ modo, mensagem, prefill, onOk: (res) => resolve(res) }); });
@@ -822,7 +824,7 @@ function licencaPainelHtml() {
       <div><small>Última conferência com o servidor</small><strong>${licencaEsc(LicencaCore.dataHoraBR(c.emitidoEm))}</strong></div>
       <div><small>Conectar à internet até</small><strong>${licencaEsc(LicencaCore.dataBR(lic.validoAteMs))}</strong></div>
     </div>
-    ${id.fraco ? '<div class="g-alert g-alert-amber">Não foi possível identificar este computador com segurança. A licença funciona, mas pode ser copiada junto com a pasta de dados do programa. Fale com o suporte se quiser resolver.</div>' : ''}
+    ${id.fraco && !licencaEmNavegador() ? '<div class="g-alert g-alert-amber">Não foi possível identificar este computador com segurança. A licença funciona, mas pode ser copiada junto com a pasta de dados do programa. Fale com o suporte se quiser resolver.</div>' : ''}
     <h3>Computadores ativados (${maquinas.length} de ${info ? info.maxMaquinas : 2})</h3>
     <div class="lic-maquinas-sobre" id="lic-lista-sobre">${lista}</div>
     ${rest != null ? `<p class="hint">Liberações restantes este ano: <strong>${rest}</strong>. Liberar um computador (ou desativar este) usa uma delas.</p>` : ''}

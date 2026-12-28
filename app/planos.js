@@ -29,7 +29,7 @@ function planosCatalogo() {
   return [
     { nivel: 'demo', nome: 'Demo', linhas: [`Teste grátis por ${PLANOS_LIMITES_DEMO.DIAS} dias`, `Até ${PLANOS_LIMITES_DEMO.MAX_ORCAMENTOS} orçamento e ${PLANOS_LIMITES_DEMO.MAX_PRODUTOS} produtos`, 'Os recursos do Premium, para conhecer (menos a nuvem e o celular)', `PDF do orçamento com a marca ${planosProduto()}`] },
     { nivel: 'basico', nome: 'Básico', linhas: ['Calcular e orçar: produtos e custos sem limite', 'Orçamentos em PDF (com a marca ' + planosProduto() + ')', 'Clientes, pedidos, filamento e painel básico'] },
-    { nivel: 'premium', nome: 'Premium', linhas: ['Tudo do Básico', 'Gestão de vendas: recebimentos, despesas, lucro real, metas, cobrança e clientes avançados', 'Importar do fatiador (.gcode / .3mf): preenche tempo, gramas e material sozinho', 'Sincronização na nuvem e acesso pelo celular', `PDF sem a marca ${planosProduto()} (você escolhe)`] },
+    { nivel: 'premium', nome: 'Premium', linhas: ['Tudo do Básico', 'Gestão de vendas: recebimentos, despesas, lucro real, metas, cobrança e clientes avançados', 'Importar do fatiador (.gcode / .3mf): preenche tempo, gramas e material sozinho', 'Acesso pelo celular, MacBook e navegador, com sincronização na nuvem', `PDF sem a marca ${planosProduto()} (você escolhe)`] },
   ];
 }
 

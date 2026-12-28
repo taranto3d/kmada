@@ -85,10 +85,13 @@
 
 
   // ---------- no celular o texto fala "celular", não "computador" (os textos da nuvem foram escritos para o computador)
+  // Em celular: "celular"; em Mac, tablet ou outro computador no navegador: "aparelho" (o app web também roda nesses).
+  const PALAVRA_APARELHO = /iPhone|Android.*Mobile|Mobile/.test(navigator.userAgent || '') ? 'celular' : 'aparelho';
   function trocaTexto(raiz) {
     const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT); let n; const lista = [];
     while ((n = w.nextNode())) if (/computador/i.test(n.nodeValue) && !(n.parentElement && n.parentElement.closest('[data-pc]'))) lista.push(n);
-    lista.forEach((t) => { t.nodeValue = t.nodeValue.replace(/computador/g, 'celular').replace(/Computador/g, 'Celular'); });
+    const pal = PALAVRA_APARELHO, Pal = pal[0].toUpperCase() + pal.slice(1), pl = pal === 'celular' ? 'celulares' : 'aparelhos', Pl = pl[0].toUpperCase() + pl.slice(1);
+    lista.forEach((t) => { t.nodeValue = t.nodeValue.replace(/computadores/g, pl).replace(/Computadores/g, Pl).replace(/computador/g, pal).replace(/Computador/g, Pal); });
   }
   let _tt = 0;
   new MutationObserver(() => { if (_tt) return; _tt = setTimeout(() => { _tt = 0; try { trocaTexto(document.body); } catch (e) { /* ignora */ } }, 60); })

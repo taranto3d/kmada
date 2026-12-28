@@ -4,6 +4,18 @@
 // (mesma estrutura de caminhos do aplicativo de computador). Os dados do celular vêm da sincronização na nuvem (Premium).
 // ============================================================
 (function () {
+  // Nome mostrado na lista de aparelhos da licença (painel e Configurações): iPhone, iPad, Android, Mac, Windows...
+  function nomeDoAparelho() {
+    const ua = navigator.userAgent || '';
+    if (/iPhone/.test(ua)) return 'iPhone (navegador)';
+    if (/iPad/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1)) return 'iPad (navegador)';
+    if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'Celular Android (navegador)' : 'Tablet Android (navegador)';
+    if (/Macintosh|Mac OS X/.test(ua)) return 'Mac (navegador)';
+    if (/Windows/.test(ua)) return 'Windows (navegador)';
+    if (/CrOS/.test(ua)) return 'Chromebook (navegador)';
+    if (/Linux/.test(ua)) return 'Linux (navegador)';
+    return 'Aparelho (navegador)';
+  }
   document.documentElement.classList.add('web-mode', 'celular-mode');
   window.NL_WEB = true; window.NL_CELULAR = true; window.NL_OS = 'Web';
 
@@ -87,7 +99,7 @@
     storage, filesystem: fsApi,
     os: {
       async getPath() { return '/kmada'; },
-      async getEnv(nome) { return nome === 'COMPUTERNAME' ? ((/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Celular Android' : 'Celular (navegador)')) : ''; },
+      async getEnv(nome) { return nome === 'COMPUTERNAME' ? nomeDoAparelho() : ''; },
       open: abrir,
       async showFolderDialog() { return null; },
       async execCommand() { return { stdOut: '', stdErr: '', exitCode: 1 }; },     // sem GUID do Windows: a licença usa o id próprio deste aparelho
