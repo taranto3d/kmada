@@ -2,14 +2,20 @@
 // Sincronização na nuvem (plano Premium): os mesmos dados em mais de um computador.
 //
 //  - Cada item (produto, orçamento, cliente, pedido, despesa) e cada bloco de configurações é um "documento".
-//  - Tudo é CRIPTOGRAFADO neste computador (AES-GCM, chave derivada da "senha de sincronização" com PBKDF2): o servidor só guarda texto cifrado.
+//  - Tudo é CRIPTOGRAFADO neste computador (AES-GCM): o servidor só guarda texto cifrado.
+//  - Formato 2 (contas novas): uma chave de dados ALEATÓRIA é guardada no servidor duas vezes, cada cópia trancada por uma chave diferente: a da
+//    "senha de sincronização" (PBKDF2 600 mil voltas) e a da "chave de recuperação" (código de 32 caracteres que só o usuário tem). Quem esquece a senha
+//    usa a chave de recuperação; o servidor nunca vê a senha, a chave de recuperação nem a chave de dados. Cada documento é cifrado com o seu nome
+//    como dado autenticado (o servidor não consegue trocar um documento por outro). Formato 1 (contas antigas): chave derivada direto da senha.
 //  - O programa não precisa saber onde cada tela edita: a cada ciclo ele compara o estado atual com o que sincronizou da última vez (hash por documento)
 //    e guarda a DATA da alteração de cada item. Se o mesmo item mudou nos dois lugares, pergunta ao usuário qual versão manter.
 //  - Estado de sincronização (por computador): nuvem-estado.json ao lado do config-local.json. A chave de criptografia fica em config-local.json (localCfg.nuvem).
 // ============================================================
 
 const NUVEM_COLECOES = ['objetos', 'orcamentos', 'clientes', 'pedidos', 'despesas'];
-const NUVEM_PBKDF2 = 200000;
+const NUVEM_PBKDF2 = 200000;           // contas antigas (formato 1): a chave dos dados saía direto da senha
+const NUVEM_PBKDF2_V2 = 600000;        // contas novas (formato 2): chave de dados aleatória, embrulhada pela senha e pela chave de recuperação
+const NUVEM_SENHA_MIN = 12;            // senha mínima ao CRIAR a nuvem (quem já tem nuvem antiga com 8+ continua entrando)
 const NUVEM_INTERVALO_MS = 90 * 1000;
 const NUVEM_LIM_FOTO = 1000 * 1024;          // foto maior que isso (bytes) não sobe (o servidor aceita ~1,4 MB já criptografado em base64)
 const NUVEM_NOMES = {                         // nomes amigáveis para mostrar as diferenças entre duas versões
@@ -55,9 +61,9 @@ const nuvemClone = (v) => JSON.parse(JSON.stringify(v));
 function nuvemQuando(t) { try { return new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); } catch (e) { return '—'; } }
 
 // ---------------------------------------------------------------- criptografia
-async function nuvemDerivar(senha, saltB64) {
+async function nuvemDerivar(senha, saltB64, iter) {
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha.normalize('NFKC')), 'PBKDF2', false, ['deriveBits']);
-  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: nuvemDeB64(saltB64), iterations: NUVEM_PBKDF2 }, base, 512));
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: nuvemDeB64(saltB64), iterations: iter || NUVEM_PBKDF2 }, base, 512));
   const ver = await crypto.subtle.digest('SHA-256', bits.slice(32));
   return { chaveB64: nuvemB64(bits.slice(0, 32)), verificador: nuvemB64(ver) };
 }
@@ -68,26 +74,65 @@ async function nuvemCarregarChave() {
   nuvemChave = await crypto.subtle.importKey('raw', nuvemDeB64(k), 'AES-GCM', false, ['encrypt', 'decrypt']);
   return nuvemChave;
 }
-async function nuvemCifrar(obj) {
+// Formato 2: o nome do documento/foto entra como "dado autenticado" (AAD). Formato 1 (contas antigas): sem AAD.
+const nuvemAad = (rotulo) => (localCfg.nuvem && localCfg.nuvem.v === 2 && rotulo) ? { additionalData: new TextEncoder().encode('kmada2|' + rotulo) } : {};
+async function nuvemCifrar(obj, rotulo) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await nuvemCarregarChave(), new TextEncoder().encode(JSON.stringify(obj))));
+  const ct = new Uint8Array(await crypto.subtle.encrypt(Object.assign({ name: 'AES-GCM', iv }, nuvemAad(rotulo)), await nuvemCarregarChave(), new TextEncoder().encode(JSON.stringify(obj))));
   const out = new Uint8Array(12 + ct.length); out.set(iv, 0); out.set(ct, 12);
   return nuvemB64(out);
 }
-async function nuvemDecifrar(b64) {
+async function nuvemDecifrar(b64, rotulo) {
   const b = nuvemDeB64(b64);
-  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, await nuvemCarregarChave(), b.slice(12));
+  const pt = await crypto.subtle.decrypt(Object.assign({ name: 'AES-GCM', iv: b.slice(0, 12) }, nuvemAad(rotulo)), await nuvemCarregarChave(), b.slice(12));
   return JSON.parse(new TextDecoder().decode(pt));
 }
-async function nuvemCifrarBytes(buf) {
+async function nuvemCifrarBytes(buf, rotulo) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await nuvemCarregarChave(), buf));
+  const ct = new Uint8Array(await crypto.subtle.encrypt(Object.assign({ name: 'AES-GCM', iv }, nuvemAad(rotulo)), await nuvemCarregarChave(), buf));
   const out = new Uint8Array(12 + ct.length); out.set(iv, 0); out.set(ct, 12);
   return nuvemB64(out);
 }
-async function nuvemDecifrarBytes(b64) {
+async function nuvemDecifrarBytes(b64, rotulo) {
   const b = nuvemDeB64(b64);
-  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, await nuvemCarregarChave(), b.slice(12)));
+  return new Uint8Array(await crypto.subtle.decrypt(Object.assign({ name: 'AES-GCM', iv: b.slice(0, 12) }, nuvemAad(rotulo)), await nuvemCarregarChave(), b.slice(12)));
+}
+
+// ---- formato 2: embrulhar a chave de dados (senha / chave de recuperação) e chave de recuperação em texto
+const NUVEM_B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';          // sem I, L, O, U (não confunde com 1, 0)
+function nuvemRecTexto(bytes) {                                  // 20 bytes (160 bits) -> XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX
+  let bits = 0, acc = 0, out = '';
+  for (const b of bytes) { acc = (acc << 8) | b; bits += 8; while (bits >= 5) { out += NUVEM_B32[(acc >> (bits - 5)) & 31]; bits -= 5; } acc &= (1 << bits) - 1; }
+  return out.match(/.{4}/g).join('-');
+}
+function nuvemRecLer(texto) {                                    // devolve os 20 bytes ou null se o texto não for uma chave válida
+  const t = String(texto || '').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, '');
+  if (t.length !== 32) return null;
+  let bits = 0, acc = 0; const out = [];
+  for (const ch of t) {
+    const v = NUVEM_B32.indexOf(ch); if (v < 0) return null;
+    acc = (acc << 5) | v; bits += 5;
+    if (bits >= 8) { out.push((acc >> (bits - 8)) & 255); bits -= 8; acc &= (1 << bits) - 1; }
+  }
+  return new Uint8Array(out);
+}
+async function nuvemRecDerivar(bytes) {                          // da chave de recuperação saem: a chave que tranca a chave de dados e a prova enviada ao servidor
+  const base = await crypto.subtle.importKey('raw', bytes, 'HKDF', false, ['deriveBits']);
+  const sal = new TextEncoder().encode('kmada-nuvem-v2');
+  const d = async (info) => new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: sal, info: new TextEncoder().encode(info) }, base, 256));
+  return { kek: await d('chave-de-recuperacao'), prova: nuvemB64(await d('prova-de-recuperacao')) };
+}
+async function nuvemEmbrulhar(kekBytes, dkBytes, rotulo) {
+  const k = await crypto.subtle.importKey('raw', kekBytes, 'AES-GCM', false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('kmada2|embrulho|' + rotulo) }, k, dkBytes));
+  const out = new Uint8Array(12 + ct.length); out.set(iv, 0); out.set(ct, 12);
+  return nuvemB64(out);
+}
+async function nuvemDesembrulhar(kekBytes, b64, rotulo) {         // lança OperationError se a chave não for a certa
+  const k = await crypto.subtle.importKey('raw', kekBytes, 'AES-GCM', false, ['decrypt']);
+  const b = nuvemDeB64(b64);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12), additionalData: new TextEncoder().encode('kmada2|embrulho|' + rotulo) }, k, b.slice(12)));
 }
 
 // ---------------------------------------------------------------- estado local da sincronização
@@ -184,7 +229,7 @@ async function nuvemAplicarLote(lista) {
 // Decide, para cada documento que veio da nuvem, se aplica direto, se já é igual ou se é conflito.
 async function nuvemReceber(d, paraAplicar, conflitos) {
   let p = null; let hR = 'DEL';
-  if (!d.apagado) { p = await nuvemDecifrar(d.dado); hR = await nuvemHash(p.d); }
+  if (!d.apagado) { p = await nuvemDecifrar(d.dado, d.doc); hR = await nuvemHash(p.d); }
   const m = nuvemEst.docs[d.doc];
   if (m && m.h === hR) { m.hs = hR; m.base = d.rev; if (m.h === 'DEL') m.del = true; return; }                       // já são iguais
   if (!m || !nuvemSujo(m)) { paraAplicar.push({ doc: d.doc, rev: d.rev, t: d.t, apagado: !!d.apagado, p: p || { c: d.doc.split('/')[0], i: d.doc.split('/')[1] } }); return; }
@@ -258,7 +303,7 @@ async function nuvemResolver(perguntar) {
   for (const doc of docs) if (doc === 'cfg/contador') auto.push(doc);
   const aplicar = [];
   for (const doc of auto) {
-    const c = nuvemEst.conflitos[doc]; const p = await nuvemDecifrar(c.dado);
+    const c = nuvemEst.conflitos[doc]; const p = await nuvemDecifrar(c.dado, doc);
     aplicar.push({ doc, rev: c.rev, t: c.t, apagado: false, p });
     delete nuvemEst.conflitos[doc];
   }
@@ -274,7 +319,7 @@ async function nuvemResolver(perguntar) {
     if (!perguntar || nuvemDialogoAberto) return false;
     const itens = [];
     for (const doc of resto) {
-      const c = nuvemEst.conflitos[doc]; const p = c.apagado ? null : await nuvemDecifrar(c.dado);
+      const c = nuvemEst.conflitos[doc]; const p = c.apagado ? null : await nuvemDecifrar(c.dado, doc);
       const m = nuvemEst.docs[doc] || {};
       itens.push({ doc, rotulo: nuvemRotulo(doc, (locais[doc] && locais[doc].v) || (p && p.d)), vLocal: locais[doc] ? locais[doc].v : null, vNuvem: p ? p.d : null,
         tLocal: m.t || 0, tNuvem: (p && p.t) || c.t || 0, apagadoLocal: !!m.del, apagadoNuvem: !!c.apagado, pcNuvem: p && p.pc });
@@ -285,7 +330,7 @@ async function nuvemResolver(perguntar) {
   const lote = [];
   for (const doc of resto) {
     const c = nuvemEst.conflitos[doc];
-    if (decisao[doc] === 'nuvem') { lote.push({ doc, rev: c.rev, t: c.t, apagado: c.apagado, p: c.apagado ? { c: doc.split('/')[0], i: doc.split('/')[1] } : await nuvemDecifrar(c.dado) }); }
+    if (decisao[doc] === 'nuvem') { lote.push({ doc, rev: c.rev, t: c.t, apagado: c.apagado, p: c.apagado ? { c: doc.split('/')[0], i: doc.split('/')[1] } : await nuvemDecifrar(c.dado, doc) }); }
     else { const m = nuvemEst.docs[doc]; if (m) { m.base = c.rev; if (m.t < c.t) m.t = Date.now(); } }   // "manter o meu": passa a valer sobre a versão da nuvem no próximo envio
     delete nuvemEst.conflitos[doc];
   }
@@ -331,11 +376,11 @@ async function nuvemSincronizarFotos() {
     if (local && !naNuvem.has(nome)) {
       let env = local;
       if (local.byteLength > NUVEM_LIM_FOTO) { env = await nuvemReduzirFoto(local, nome); if (!env) { grande++; continue; } }
-      await nuvemApi('/v1/sync/foto-enviar', { nome, dado: await nuvemCifrarBytes(env) });
+      await nuvemApi('/v1/sync/foto-enviar', { nome, dado: await nuvemCifrarBytes(env, 'foto|' + nome) });
       subiu++;
     } else if (!local && naNuvem.has(nome)) {
       const r = await nuvemApi('/v1/sync/foto-obter', { nome });
-      const bytes = await nuvemDecifrarBytes(r.dado);
+      const bytes = await nuvemDecifrarBytes(r.dado, 'foto|' + nome);
       await Neutralino.filesystem.writeBinaryFile(caminho, bytes.buffer);
       desceu++;
     }
@@ -410,7 +455,7 @@ async function nuvemCiclo(opcoes) {
         for (const [doc, m] of parte) {
           hEnviado[doc] = m.h;
           if (m.del) envio.push({ doc, base: m.base || 0, t: m.t, apagado: true });
-          else { const d = locais[doc]; if (!d) continue; envio.push({ doc, base: m.base || 0, t: m.t, apagado: false, dado: await nuvemCifrar({ v: 1, t: m.t, pc, c: d.c, i: d.i, d: d.v }) }); }
+          else { const d = locais[doc]; if (!d) continue; envio.push({ doc, base: m.base || 0, t: m.t, apagado: false, dado: await nuvemCifrar({ v: 1, t: m.t, pc, c: d.c, i: d.i, d: d.v }, doc) }); }
         }
         const rr = await nuvemApi('/v1/sync/trocar', { desde: nuvemEst.desde, docs: envio });
         (rr.aceitos || []).forEach((a) => { const m = nuvemEst.docs[a.doc]; if (m) { m.hs = hEnviado[a.doc]; m.base = a.rev; } resumo.enviados++; });
@@ -420,7 +465,7 @@ async function nuvemCiclo(opcoes) {
         // conflitos devolvidos no envio que na verdade são iguais ao nosso conteúdo: só atualiza a base
         for (const [doc, c] of Object.entries(nc)) {
           const m = nuvemEst.docs[doc]; let igual = false;
-          if (m) { const hR = c.apagado ? 'DEL' : await nuvemHash((await nuvemDecifrar(c.dado)).d); igual = (m.h === hR); if (igual) { m.hs = hR; m.base = c.rev; delete nc[doc]; } }
+          if (m) { const hR = c.apagado ? 'DEL' : await nuvemHash((await nuvemDecifrar(c.dado, doc)).d); igual = (m.h === hR); if (igual) { m.hs = hR; m.base = c.rev; delete nc[doc]; } }
         }
         await nuvemAplicarLote(outros);
         if (Object.keys(nc).length) { Object.assign(nuvemEst.conflitos, nc); houveConflito = true; }
@@ -444,7 +489,7 @@ async function nuvemCiclo(opcoes) {
     if (cod === 'rede') nuvemMostrar('offline', 'Sem internet. Tentaremos de novo.');
     else if (cod === 'requer_premium') nuvemMostrar('erro', 'Seu plano atual não inclui a nuvem.');
     else if (cod === 'sem_conta') nuvemMostrar('erro', 'A cópia da nuvem foi apagada. Desligue e ligue a sincronização de novo.');
-    else if (e.name === 'OperationError') nuvemMostrar('erro', 'Não foi possível abrir os dados da nuvem: a senha de sincronização deste computador não confere. Desligue e ligue de novo com a senha certa.');
+    else if (e.name === 'OperationError') nuvemMostrar('erro', 'Não foi possível abrir os dados da nuvem: a senha mudou ou a cópia da nuvem foi recriada em outro aparelho. Desligue e ligue de novo com a senha atual.');
     else nuvemMostrar('erro', e.message || 'Falha na sincronização.');
     try { await nuvemGravarEstado(); } catch (e2) { /* ignora */ }
     return { ok: false, erro: e.message, codigo: cod };
@@ -471,15 +516,32 @@ async function nuvemConferirSenha(senha) {
   if (!cfg.chave) throw Object.assign(new Error('Ative uma licença primeiro.'), { codigo: 'sem_licenca' });
   const c = await nuvemApi('/v1/sync/conta', {});
   const existe = !!c.existe;
-  const salt = existe ? c.salt : nuvemB64(crypto.getRandomValues(new Uint8Array(16)));
-  const k = await nuvemDerivar(senha, salt);
-  if (existe && k.verificador !== c.verificador) throw Object.assign(new Error('A senha de sincronização não confere com a que foi criada para esta chave.'), { codigo: 'senha_errada' });
-  return { existe, documentos: c.documentos || 0, salt, k };
+  if (!existe) {   // conta nova: formato 2
+    const salt = nuvemB64(crypto.getRandomValues(new Uint8Array(16)));
+    return { existe: false, versao: 2, salt, iter: NUVEM_PBKDF2_V2, k: await nuvemDerivar(senha, salt, NUVEM_PBKDF2_V2), documentos: 0 };
+  }
+  const versao = c.versao || 1, iter = c.iter || NUVEM_PBKDF2;
+  const k = await nuvemDerivar(senha, c.salt, iter);
+  const errada = () => Object.assign(new Error('A senha de sincronização não confere com a que foi criada para esta chave.'), { codigo: 'senha_errada' });
+  if (k.verificador !== c.verificador) throw errada();
+  let dkB64 = k.chaveB64;                                    // formato 1: a própria chave derivada da senha
+  if (versao === 2) { try { dkB64 = nuvemB64(await nuvemDesembrulhar(nuvemDeB64(k.chaveB64), c.wrapSenha, 'senha')); } catch (e) { throw errada(); } }
+  return { existe: true, versao, documentos: c.documentos || 0, salt: c.salt, iter, k, dkB64, contaId: c.contaId || '', wrapRec: c.wrapRec };
 }
-async function nuvemLigar(senha, modo, pcNome) {
+// mostrarRec(texto) -> Promise<boolean>: mostra a chave de recuperação NOVA e só devolve true quando a pessoa confirmou que guardou (conta nova).
+async function nuvemLigar(senha, modo, pcNome, mostrarRec) {
   const v = await nuvemConferirSenha(senha);
-  if (!v.existe) await nuvemApi('/v1/sync/criar', { salt: v.salt, verificador: v.k.verificador });
-  localCfg.nuvem = { chave: v.k.chaveB64, pc: String(pcNome || '').slice(0, 40), desde: new Date().toISOString() };
+  let dkB64 = v.dkB64, contaId = v.contaId || '';
+  if (!v.existe) {
+    const dk = crypto.getRandomValues(new Uint8Array(32)), rk = crypto.getRandomValues(new Uint8Array(20));
+    const rec = await nuvemRecDerivar(rk);
+    const wrapSenha = await nuvemEmbrulhar(nuvemDeB64(v.k.chaveB64), dk, 'senha');
+    const wrapRec = await nuvemEmbrulhar(rec.kek, dk, 'rec');
+    if (mostrarRec && !(await mostrarRec(nuvemRecTexto(rk)))) throw Object.assign(new Error('Cancelado: a sincronização não foi criada.'), { codigo: 'cancelado' });
+    const r = await nuvemApi('/v1/sync/criar', { versao: 2, salt: v.salt, iter: v.iter, verificador: v.k.verificador, wrapSenha, wrapRec, verRec: rec.prova });
+    dkB64 = nuvemB64(dk); contaId = r.contaId || '';
+  }
+  localCfg.nuvem = { chave: dkB64, v: v.versao, conta: contaId, pc: String(pcNome || '').slice(0, 40), desde: new Date().toISOString() };
   await salvarLocalCfg();
   nuvemChave = null;
   nuvemEst = nuvemEstadoNovo();
@@ -581,13 +643,20 @@ function nuvemRenderCartao() {
       <button class="ghost-btn small" id="nuvem-desligar">Desligar neste computador</button>
       <button class="ghost-btn small danger" id="nuvem-apagar">Apagar a cópia da nuvem…</button>
     </div>
-    <p class="hint">Dados e fotos vão criptografados. Para usar em outro computador, ligue a sincronização lá com a <strong>mesma senha</strong>. Esqueceu a senha? Não há como recuperar a cópia da nuvem: apague-a e ligue de novo (seus dados deste computador continuam aqui).</p>`;
+    ${(localCfg.nuvem && localCfg.nuvem.v === 2) ? `<div class="storage-actions"><button class="ghost-btn small" id="nuvem-trocar-senha">Trocar a senha…</button><button class="ghost-btn small" id="nuvem-nova-rec">Nova chave de recuperação…</button></div>
+    <p class="hint">Dados e fotos vão criptografados. Para usar em outro aparelho, ligue a sincronização lá com a <strong>mesma senha</strong>. Esqueceu a senha? Use a <strong>chave de recuperação</strong> (janela de ligar → “Esqueci a senha”). Sem ela, só dá para apagar a cópia da nuvem e criar de novo.</p>`
+    : `<div class="g-alert g-alert-amber">${marcaIcone('aviso')}Esta cópia da nuvem usa a <strong>proteção antiga</strong>: se você esquecer a senha, não há como recuperar. Atualize para ter a chave de recuperação e uma criptografia mais forte.</div>
+    <div class="storage-actions"><button class="primary-btn small" id="nuvem-atualizar-prot">Atualizar a proteção da nuvem…</button></div>
+    <p class="hint">Dados e fotos vão criptografados. Para usar em outro aparelho, ligue a sincronização lá com a <strong>mesma senha</strong>.</p>`}`;
   box.querySelector('#nuvem-agora').addEventListener('click', async () => { const r = await nuvemCiclo({ manual: true }); if (r && r.ok && !r.pendentes) avisoToast(`Sincronizado: ${r.enviados} enviado(s), ${r.recebidos} recebido(s).`, 'ok'); });
   box.querySelector('#nuvem-desligar').addEventListener('click', async () => {
     if (!(await kmConfirm('Desligar a sincronização neste computador?\n\nSeus dados aqui continuam como estão, e a cópia da nuvem não é apagada. Para voltar, é só ligar de novo com a mesma senha.'))) return;
     await nuvemDesligarLocal(); nuvemRenderCartao();
   });
   box.querySelector('#nuvem-apagar').addEventListener('click', nuvemAbrirApagar);
+  const bts = box.querySelector('#nuvem-trocar-senha'); if (bts) bts.addEventListener('click', () => nuvemAbrirSeguranca('senha'));
+  const bnr = box.querySelector('#nuvem-nova-rec'); if (bnr) bnr.addEventListener('click', () => nuvemAbrirSeguranca('rec'));
+  const bap = box.querySelector('#nuvem-atualizar-prot'); if (bap) bap.addEventListener('click', nuvemAtualizarProtecao);
   const rs = box.querySelector('#nuvem-resolver'); if (rs) rs.addEventListener('click', () => nuvemCiclo({ manual: true, perguntar: true }));
 }
 
@@ -597,18 +666,21 @@ function nuvemAbrirLigar() {
   const m = gModal('Ligar a sincronização', 560);
   m.ov.style.zIndex = '260';
   m.body.innerHTML = `
-    <p class="guia-intro">Escolha uma <strong>senha de sincronização</strong>. Ela criptografa seus dados neste computador antes de enviá-los. Você vai digitá-la de novo em cada computador que ligar.</p>
-    <div class="g-alert g-alert-amber">${marcaIcone('aviso')}Anote a senha. <strong>Se você esquecer, ninguém consegue recuperar a cópia da nuvem</strong> (nem nós). Ela não é a senha da sua licença.</div>
+    <p class="guia-intro">Escolha uma <strong>senha de sincronização</strong> (de preferência uma frase, com pelo menos ${NUVEM_SENHA_MIN} caracteres). Ela criptografa seus dados neste computador antes de enviá-los. Você vai digitá-la de novo em cada computador que ligar.</p>
+    <div class="g-alert g-alert-amber" id="nv-aviso-rec">${marcaIcone('aviso')}Na primeira vez, vamos mostrar uma <strong>chave de recuperação</strong>. Guarde-a: se você esquecer a senha, é ela que devolve o acesso (nem nós conseguimos recuperar). A senha não é a da sua licença.</div>
     <div class="field-grid">
       <div class="field-row"><label for="nv-senha">Senha de sincronização</label><input type="password" id="nv-senha" autocomplete="new-password" /></div>
       <div class="field-row" id="nv-linha-senha2"><label for="nv-senha2">Repita a senha (só na primeira vez)</label><input type="password" id="nv-senha2" autocomplete="new-password" /></div>
       <div class="field-row"><label for="nv-pc">Nome deste computador (aparece quando há diferença entre versões)</label><input type="text" id="nv-pc" value="${escapeAttr((typeof licencaNomeParaServidor === 'function' && _licIdMaq) ? _licIdMaq.nome : '')}" maxlength="40" /></div>
     </div>
     <div class="field-row checkbox-row" id="nv-linha-modo" hidden><label><input type="checkbox" id="nv-modo" /> <span>Esta cópia da nuvem já tem dados: <strong>em caso de diferença, preferir os da nuvem</strong> (sem esta opção, o programa pergunta item por item)</span></label></div>
-    <div id="nv-erro" class="obj-erro" hidden></div>`;
+    <div id="nv-erro" class="obj-erro" hidden></div>
+    <p class="hint" id="nv-linha-esqueci" hidden><button type="button" class="link-btn" id="nv-esqueci">Esqueci a senha</button></p>`;
   m.footer.innerHTML = '';
   gBotao(m.footer, 'Cancelar', 'ghost-btn', () => m.fechar());
   const q = (id) => m.body.querySelector('#' + id);
+  let contaInfo = null;
+  q('nv-esqueci').addEventListener('click', () => nuvemAbrirEsqueci(contaInfo, (novaSenha) => { q('nv-senha').value = novaSenha; q('nv-erro').hidden = true; avisoToast('Senha trocada. Clique em Ligar.', 'ok'); }, () => { m.fechar(); nuvemAbrirLigar(); }));
   const ok = gBotao(m.footer, 'Ligar', 'primary-btn', async () => {
     const senha = q('nv-senha').value; const erro = (t) => { q('nv-erro').hidden = !t; q('nv-erro').textContent = t || ''; };
     erro('');
@@ -616,6 +688,7 @@ function nuvemAbrirLigar() {
     ok.disabled = true; ok.textContent = 'Conferindo…';
     try {
       const c = await nuvemConferirSenha(senha);
+      if (!c.existe && senha.length < NUVEM_SENHA_MIN) { erro(`Para criar a sincronização, use uma senha de pelo menos ${NUVEM_SENHA_MIN} caracteres (pode ser uma frase).`); return; }
       if (!c.existe && senha !== q('nv-senha2').value) { erro('As duas senhas não são iguais.'); return; }
       const vazio = nuvemLocalVazio();   // aparelho novo (sem dados): a nuvem manda, não há o que decidir
       if (c.existe && c.documentos && !vazio && !q('nv-linha-modo').dataset.visto) {
@@ -625,7 +698,7 @@ function nuvemAbrirLigar() {
       }
       if (typeof backupAgora === 'function') { try { await backupAgora('manual'); } catch (e) { /* backup é só uma garantia a mais */ } }
       ok.textContent = 'Sincronizando…';
-      await nuvemLigar(senha, (q('nv-modo').checked || (vazio && c.existe)) ? 'nuvem' : '', q('nv-pc').value.trim());
+      await nuvemLigar(senha, (q('nv-modo').checked || (vazio && c.existe)) ? 'nuvem' : '', q('nv-pc').value.trim(), (txt) => nuvemMostrarRecuperacao(txt));
       m.fechar();
       nuvemIniciarTimers();
       nuvemMostrar('sincronizando', '');
@@ -634,11 +707,156 @@ function nuvemAbrirLigar() {
       if (r && r.ok) avisoToast(r.pendentes ? 'Sincronização ligada. Há itens para você decidir.' : `Sincronização ligada: ${r.enviados} enviado(s), ${r.recebidos} recebido(s).`, 'ok');
       else if (r && !r.ok) avisoToast('Sincronização ligada, mas o primeiro envio falhou: ' + (r.erro || 'tente de novo'), 'aviso');
     } catch (e) {
-      erro(e.codigo === 'rede' ? 'Sem internet no momento. Tente de novo.' : (e.codigo === 'requer_premium' ? 'Seu plano atual não inclui a nuvem (Premium).' : e.message));
+      erro(e.codigo === 'rede' ? 'Sem internet no momento. Tente de novo.' : (e.codigo === 'requer_premium' ? 'Seu plano atual não inclui a nuvem (Premium).' : e.codigo === 'cancelado' ? '' : e.message));
     } finally { ok.disabled = false; if (ok.isConnected) ok.textContent = 'Ligar'; }
   });
-  nuvemApi('/v1/sync/conta', {}).then((c) => { if (c.existe && q('nv-linha-senha2')) q('nv-linha-senha2').hidden = true; }).catch(() => { /* a checagem real acontece ao clicar */ });
+  nuvemApi('/v1/sync/conta', {}).then((c) => {
+    contaInfo = c;
+    if (c.existe) { if (q('nv-linha-senha2')) q('nv-linha-senha2').hidden = true; if (q('nv-aviso-rec')) q('nv-aviso-rec').hidden = true; if (q('nv-linha-esqueci')) q('nv-linha-esqueci').hidden = false; }
+  }).catch(() => { /* a checagem real acontece ao clicar */ });
 }
+
+// ---------------------------------------------------------------- chave de recuperação / esqueci a senha / trocar senha
+// Mostra a chave de recuperação NOVA. Só continua depois que a pessoa marca que guardou e digita o último grupo (prova de que anotou).
+// obrigatorio = true: sem "Cancelar" (a conta já foi alterada no servidor e a chave antiga deixou de valer).
+function nuvemMostrarRecuperacao(texto, obrigatorio) {
+  return new Promise((resolve) => {
+    const m = gModal('Sua chave de recuperação', 560);
+    m.ov.style.zIndex = '280';
+    const ultimo = texto.split('-').pop();
+    m.body.innerHTML = `<div class="g-alert g-alert-amber">${marcaIcone('aviso')}<strong>Guarde esta chave agora</strong> (papel, gerenciador de senhas, foto em lugar seguro). Se você esquecer a senha de sincronização, é <strong>só com ela</strong> que dá para recuperar a cópia da nuvem. Ela não será mostrada de novo.</div>
+      <div class="nv-rec-codigo" id="nv-rec-codigo" style="font-family:ui-monospace,Consolas,monospace;font-size:1.25rem;letter-spacing:.06em;text-align:center;padding:14px 10px;margin:12px 0;border:1px dashed var(--borda-forte,#999);border-radius:10px;user-select:all;word-break:break-all;">${nuvemEsc(texto)}</div>
+      <div class="storage-actions"><button class="ghost-btn small" id="nv-rec-copiar" type="button">Copiar chave</button></div>
+      <div class="field-row checkbox-row" style="margin-top:10px"><label><input type="checkbox" id="nv-rec-ck" /> <span>Guardei a chave de recuperação em um lugar seguro.</span></label></div>
+      <div class="field-row"><label for="nv-rec-conf">Para conferir, digite o último grupo da chave (os 4 últimos caracteres)</label><input type="text" id="nv-rec-conf" autocomplete="off" maxlength="9" /></div>
+      <div id="nv-rec-erro" class="obj-erro" hidden></div>`;
+    m.footer.innerHTML = '';
+    let feito = false;
+    const fim = (v) => { if (feito) return; feito = true; resolve(v); };
+    if (!obrigatorio) gBotao(m.footer, 'Cancelar', 'ghost-btn', () => { fim(false); m.fechar(); });
+    const q = (id) => m.body.querySelector('#' + id);
+    gBotao(m.footer, 'Continuar', 'primary-btn', () => {
+      const erro = (t) => { q('nv-rec-erro').hidden = !t; q('nv-rec-erro').textContent = t || ''; };
+      if (!q('nv-rec-ck').checked) { erro('Marque a caixa confirmando que guardou a chave.'); return; }
+      if (q('nv-rec-conf').value.trim().toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1') !== ultimo) { erro('O último grupo não confere. Confira a chave que você anotou.'); return; }
+      fim(true); m.fechar();
+    });
+    q('nv-rec-copiar').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(texto); avisoToast('Chave copiada. Cole em um lugar seguro.', 'ok'); } catch (e) { avisoToast('Não consegui copiar. Anote a chave à mão.', 'aviso'); }
+    });
+  });
+}
+
+// "Esqueci a senha": com a chave de recuperação troca a senha (e já cria uma chave de recuperação nova); sem ela, só dá para apagar a cópia da nuvem e recomeçar.
+function nuvemAbrirEsqueci(conta, aoTrocar, aoApagar) {
+  const m = gModal('Esqueci a senha de sincronização', 580);
+  m.ov.style.zIndex = '270';
+  const v2 = !!(conta && conta.existe && conta.versao === 2);
+  m.body.innerHTML = `${v2 ? `<p class="guia-intro"><strong>Tenho a chave de recuperação.</strong> Digite-a e escolha uma senha nova. Seus dados da nuvem continuam todos lá.</p>
+    <div class="field-grid">
+      <div class="field-row"><label for="nv-r-chave">Chave de recuperação</label><input type="text" id="nv-r-chave" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" /></div>
+      <div class="field-row"><label for="nv-r-s1">Senha nova (pelo menos ${NUVEM_SENHA_MIN} caracteres)</label><input type="password" id="nv-r-s1" autocomplete="new-password" /></div>
+      <div class="field-row"><label for="nv-r-s2">Repita a senha nova</label><input type="password" id="nv-r-s2" autocomplete="new-password" /></div>
+    </div><div id="nv-r-erro" class="obj-erro" hidden></div>
+    <div class="storage-actions"><button class="primary-btn small" id="nv-r-ok" type="button">Recuperar e trocar a senha</button></div><hr>` : `<div class="g-alert g-alert-amber">${marcaIcone('aviso')}${conta && conta.existe ? 'Esta cópia da nuvem usa o formato antigo, que não tem chave de recuperação.' : 'Ainda não há uma cópia da nuvem para esta chave.'}</div>`}
+    <p class="guia-intro"><strong>Não tenho a chave de recuperação.</strong> Sem ela ninguém consegue abrir a cópia da nuvem (nem nós). A saída é apagar a cópia da nuvem e criar de novo com uma senha nova. <strong>Seus dados não se perdem se estiverem em um computador que já os tem</strong>: ele envia tudo de novo. Em um aparelho vazio (celular novo) não há o que enviar, então faça isso no computador.</p>
+    <div class="field-row"><label for="nv-r-apagar">Para apagar a cópia da nuvem, digite APAGAR</label><input type="text" id="nv-r-apagar" autocomplete="off" /></div>
+    <div id="nv-r-erro2" class="obj-erro" hidden></div>
+    <div class="storage-actions"><button class="ghost-btn small danger" id="nv-r-apagar-ok" type="button">Apagar a cópia da nuvem e recomeçar</button></div>`;
+  m.footer.innerHTML = '';
+  gBotao(m.footer, 'Fechar', 'ghost-btn', () => m.fechar());
+  const q = (id) => m.body.querySelector('#' + id);
+  const erro = (t) => { const e = q('nv-r-erro'); if (e) { e.hidden = !t; e.textContent = t || ''; } };
+  if (v2) q('nv-r-ok').addEventListener('click', async () => {
+    erro('');
+    const rk = nuvemRecLer(q('nv-r-chave').value), s1 = q('nv-r-s1').value;
+    if (!rk) { erro('A chave de recuperação deve ter 32 letras e números (8 grupos de 4). Confira o que você anotou.'); return; }
+    if (s1.length < NUVEM_SENHA_MIN) { erro(`A senha nova precisa ter pelo menos ${NUVEM_SENHA_MIN} caracteres (pode ser uma frase).`); return; }
+    if (s1 !== q('nv-r-s2').value) { erro('As duas senhas novas não são iguais.'); return; }
+    const b = q('nv-r-ok'); b.disabled = true; b.textContent = 'Recuperando…';
+    try {
+      const c = await nuvemApi('/v1/sync/conta', {});
+      const rec = await nuvemRecDerivar(rk);
+      let dk;
+      try { dk = await nuvemDesembrulhar(rec.kek, c.wrapRec, 'rec'); } catch (e) { throw Object.assign(new Error('A chave de recuperação não confere.'), { codigo: 'recuperacao_errada' }); }
+      const novaRk = crypto.getRandomValues(new Uint8Array(20)), novaRec = await nuvemRecDerivar(novaRk);
+      const salt = nuvemB64(crypto.getRandomValues(new Uint8Array(16))), k = await nuvemDerivar(s1, salt, NUVEM_PBKDF2_V2);
+      await nuvemApi('/v1/sync/credenciais', { prova: { tipo: 'rec', valor: rec.prova }, novo: { salt, iter: NUVEM_PBKDF2_V2, verificador: k.verificador, wrapSenha: await nuvemEmbrulhar(nuvemDeB64(k.chaveB64), dk, 'senha'), wrapRec: await nuvemEmbrulhar(novaRec.kek, dk, 'rec'), verRec: novaRec.prova } });
+      m.fechar();
+      await nuvemMostrarRecuperacao(nuvemRecTexto(novaRk), true);    // a chave antiga deixou de valer: mostra a nova
+      aoTrocar(s1);
+    } catch (e) { erro(e.codigo === 'rede' ? 'Sem internet no momento. Tente de novo.' : e.message); b.disabled = false; b.textContent = 'Recuperar e trocar a senha'; }
+  });
+  q('nv-r-apagar-ok').addEventListener('click', async () => {
+    const e2 = q('nv-r-erro2'); e2.hidden = true;
+    if (q('nv-r-apagar').value.trim() !== 'APAGAR') { e2.hidden = false; e2.textContent = 'Digite APAGAR (em maiúsculas) para confirmar.'; return; }
+    const b = q('nv-r-apagar-ok'); b.disabled = true;
+    try { await nuvemApi('/v1/sync/apagar', { confirmar: 'APAGAR' }); m.fechar(); avisoToast('A cópia da nuvem foi apagada. Crie a sincronização de novo com uma senha nova.', 'ok'); aoApagar(); }
+    catch (e) { e2.hidden = false; e2.textContent = e.message; b.disabled = false; }
+  });
+}
+
+// Pede a senha atual e confere (devolve { c, k } ou lança). Usado por "Trocar senha" e "Nova chave de recuperação".
+async function nuvemProvaSenha(senhaAtual) {
+  const c = await nuvemApi('/v1/sync/conta', {});
+  if (!c.existe || c.versao !== 2) throw Object.assign(new Error('Esta cópia da nuvem usa o formato antigo. Use "Atualizar a proteção da nuvem".'), { codigo: 'conta_antiga' });
+  const k = await nuvemDerivar(senhaAtual, c.salt, c.iter || NUVEM_PBKDF2);
+  if (k.verificador !== c.verificador) throw Object.assign(new Error('A senha atual não confere.'), { codigo: 'senha_errada' });
+  return { c, k };
+}
+function nuvemAbrirSeguranca(modo) {   // modo: 'senha' (trocar a senha) | 'rec' (nova chave de recuperação)
+  const m = gModal(modo === 'senha' ? 'Trocar a senha de sincronização' : 'Nova chave de recuperação', 540);
+  m.ov.style.zIndex = '260';
+  const trocar = modo === 'senha';
+  m.body.innerHTML = `<p class="guia-intro">${trocar ? 'Os outros computadores já ligados continuam funcionando sem mexer. A senha nova vale para ligar aparelhos novos.' : 'A chave de recuperação antiga deixa de valer assim que você confirmar a nova.'}</p>
+    <div class="field-grid">
+      <div class="field-row"><label for="nv-s-atual">Senha de sincronização atual</label><input type="password" id="nv-s-atual" autocomplete="current-password" /></div>
+      ${trocar ? `<div class="field-row"><label for="nv-s-nova">Senha nova (pelo menos ${NUVEM_SENHA_MIN} caracteres)</label><input type="password" id="nv-s-nova" autocomplete="new-password" /></div>
+      <div class="field-row"><label for="nv-s-nova2">Repita a senha nova</label><input type="password" id="nv-s-nova2" autocomplete="new-password" /></div>` : ''}
+    </div><div id="nv-s-erro" class="obj-erro" hidden></div>`;
+  m.footer.innerHTML = '';
+  gBotao(m.footer, 'Cancelar', 'ghost-btn', () => m.fechar());
+  const q = (id) => m.body.querySelector('#' + id);
+  const ok = gBotao(m.footer, trocar ? 'Trocar a senha' : 'Gerar nova chave', 'primary-btn', async () => {
+    const erro = (t) => { q('nv-s-erro').hidden = !t; q('nv-s-erro').textContent = t || ''; };
+    erro('');
+    const atual = q('nv-s-atual').value;
+    if (!atual) { erro('Digite a senha atual.'); return; }
+    if (trocar) {
+      const n1 = q('nv-s-nova').value;
+      if (n1.length < NUVEM_SENHA_MIN) { erro(`A senha nova precisa ter pelo menos ${NUVEM_SENHA_MIN} caracteres (pode ser uma frase).`); return; }
+      if (n1 !== q('nv-s-nova2').value) { erro('As duas senhas novas não são iguais.'); return; }
+    }
+    ok.disabled = true; const rot = ok.textContent; ok.textContent = 'Conferindo…';
+    try {
+      const { c, k } = await nuvemProvaSenha(atual);
+      const dk = await nuvemDesembrulhar(nuvemDeB64(k.chaveB64), c.wrapSenha, 'senha');
+      const prova = { tipo: 'senha', valor: k.verificador };
+      if (trocar) {
+        const n1 = q('nv-s-nova').value, salt = nuvemB64(crypto.getRandomValues(new Uint8Array(16))), k2 = await nuvemDerivar(n1, salt, NUVEM_PBKDF2_V2);
+        await nuvemApi('/v1/sync/credenciais', { prova, novo: { salt, iter: NUVEM_PBKDF2_V2, verificador: k2.verificador, wrapSenha: await nuvemEmbrulhar(nuvemDeB64(k2.chaveB64), dk, 'senha') } });
+        m.fechar(); avisoToast('Senha de sincronização trocada.', 'ok');
+      } else {
+        const rk = crypto.getRandomValues(new Uint8Array(20)), rec = await nuvemRecDerivar(rk);
+        const wrapRec = await nuvemEmbrulhar(rec.kek, dk, 'rec');
+        m.fechar();
+        if (!(await nuvemMostrarRecuperacao(nuvemRecTexto(rk)))) { avisoToast('Nada foi alterado: a chave de recuperação anterior continua valendo.', 'aviso'); return; }
+        await nuvemApi('/v1/sync/credenciais', { prova, novo: { wrapRec, verRec: rec.prova } });
+        avisoToast('Nova chave de recuperação ativada. A anterior deixou de valer.', 'ok');
+      }
+    } catch (e) {
+      erro(e.codigo === 'rede' ? 'Sem internet no momento. Tente de novo.' : e.message);
+    } finally { ok.disabled = false; if (ok.isConnected) ok.textContent = rot; }
+  });
+}
+// Conta no formato antigo (sem chave de recuperação): apaga a cópia da nuvem e recria no formato novo a partir DESTE computador (que precisa ter os dados).
+async function nuvemAtualizarProtecao() {
+  if (nuvemLocalVazio()) { await kmAlert('Faça isso no computador que tem os seus dados: este está vazio e a cópia da nuvem seria perdida.'); return; }
+  if (!(await kmConfirm('Atualizar a proteção da nuvem?\n\nVamos apagar a cópia da nuvem e criar de novo, já com a chave de recuperação, enviando os dados DESTE computador. Seus dados aqui não são alterados. Os outros aparelhos ligados vão pedir para ligar de novo (com a senha nova).'))) return;
+  try { await nuvemApi('/v1/sync/apagar', { confirmar: 'APAGAR' }); await nuvemDesligarLocal(); nuvemRenderCartao(); avisoToast('Cópia antiga apagada. Escolha a senha nova para recriar.', 'ok'); nuvemAbrirLigar(); }
+  catch (e) { avisoToast('Não consegui atualizar agora: ' + e.message, 'aviso'); }
+}
+
 
 function nuvemAbrirApagar() {
   const m = gModal('Apagar a cópia da nuvem', 520);
