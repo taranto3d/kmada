@@ -554,7 +554,7 @@ const GUIA_RENDER = {
     c.innerHTML = `
       <p class="guia-intro">O orçamento é o que você manda para o cliente: um <strong>PDF com o seu logo, os produtos, os preços, o prazo e o QR Code do Pix</strong>. Ele junta tudo o que você configurou nos passos anteriores.</p>
       ${gdCaixa('Como montar um orçamento', `<ol><li>Abra <strong>Orçamentos e Pedidos → Novo orçamento</strong>.</li><li>Escolha o cliente (ou cadastre na hora).</li><li>Adicione os produtos e as quantidades. O preço vem pronto do cálculo; você pode dar desconto.</li><li>Confira validade, entrada e pagamento (já vêm dos padrões que você definiu).</li><li>Clique em <strong>Gerar PDF</strong> e envie ao cliente por WhatsApp ou e-mail.</li></ol>`)}
-      <p class="hint">No plano de teste (Demo) você pode fazer 1 orçamento. O PDF dos planos Demo e Básico leva uma linha discreta “Feito com ${escapeHtml(PRODUTO.nome)}” no rodapé.</p>
+      <p class="hint">O PDF leva uma linha discreta “Feito com ${escapeHtml(PRODUTO.nome)}” no rodapé.</p>
       <div class="storage-actions"><button type="button" class="primary-btn" id="gd-novo-orc">Montar um orçamento agora</button></div>`;
     gdq('gd-novo-orc').addEventListener('click', () => { if (!guardaEdicao('novo_orcamento')) return; guiaIrPara('gestao', () => abrirOrcamento({})); });
   },

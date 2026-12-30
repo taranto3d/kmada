@@ -6,8 +6,9 @@
 //  - Quem decide se pode editar é permissoes.js (podeEditar), que usa planoAtual() e as constantes daqui.
 // ============================================================
 
-// Limites do Demo (decisão do dono). DIAS é só informativo: o fim real do teste vem do token do servidor.
-const PLANOS_LIMITES_DEMO = { DIAS: 7, MAX_ORCAMENTOS: 1, MAX_PRODUTOS: 5 };
+// Demo = tudo do Premium, sem limite de produtos ou orçamentos (decisão do dono). DIAS é só informativo: o fim real do teste vem do token do servidor.
+// Quando o teste acaba, o programa TRAVA (tela de fim do teste: assinar, usar outra chave ou exportar os dados). Ver planoDemoTravado().
+const PLANOS_LIMITES_DEMO = { DIAS: 7 };
 const PLANOS_AVISO_DIAS = 7;            // faixa "faltam N dias" a partir de quantos dias restantes
 const PLANOS_NOMES = { demo: 'Demo', basico: 'Básico', premium: 'Premium' };
 
@@ -16,7 +17,7 @@ function planosProduto() { return (typeof PRODUTO !== 'undefined' && PRODUTO.nom
 function planoNomeNivel(n) { return PLANOS_NOMES[n] || PLANOS_NOMES.premium; }
 function planosPlural(n, um, varios) { return n === 1 ? um : varios; }
 
-// PDF do orçamento: Demo e Básico SEMPRE levam "Feito com <produto>" + logo K pequeno. Premium escolhe (padrão: sem).
+// PDF do orçamento: Demo e Básico SEMPRE levam "Feito com <produto>" + logo K pequeno. Premium: ligado por padrão, pode desligar.
 // Plano vencido/cancelado, qualquer nível: a marca é obrigatória (quem não está pagando não usa o benefício do Premium).
 function planoMarcaPdfObrigatoria(p) {
   p = p || (typeof planoAtual === 'function' ? planoAtual() : null);
@@ -27,14 +28,14 @@ function planoMarcaPdfObrigatoria(p) {
 // ---------------------------------------------------------------- textos dos planos (sem preço)
 function planosCatalogo() {
   return [
-    { nivel: 'demo', nome: 'Demo', linhas: [`Teste grátis por ${PLANOS_LIMITES_DEMO.DIAS} dias`, `Até ${PLANOS_LIMITES_DEMO.MAX_ORCAMENTOS} orçamento e ${PLANOS_LIMITES_DEMO.MAX_PRODUTOS} produtos`, 'Os recursos do Premium, para conhecer (menos a nuvem e o celular)', `PDF do orçamento com a marca ${planosProduto()}`] },
-    { nivel: 'basico', nome: 'Básico', linhas: ['Calcular e orçar: produtos e custos sem limite', 'Orçamentos em PDF (com a marca ' + planosProduto() + ')', 'Clientes, pedidos, filamento e painel básico'] },
-    { nivel: 'premium', nome: 'Premium', linhas: ['Tudo do Básico', 'Gestão de vendas: recebimentos, despesas, lucro real, metas, cobrança e clientes avançados', 'Importar do fatiador (.gcode / .3mf): preenche tempo, gramas e material sozinho', 'Acesso pelo celular, MacBook e navegador, com sincronização na nuvem', `PDF sem a marca ${planosProduto()} (você escolhe)`] },
+    { nivel: 'demo', nome: 'Demo', linhas: [`Teste grátis por ${PLANOS_LIMITES_DEMO.DIAS} dias`, 'Tudo do Premium, sem limites, para você conhecer', 'Ao fim do teste, o programa pausa até você assinar (seus dados ficam guardados)'] },
+    { nivel: 'basico', nome: 'Básico', linhas: ['Calcular e orçar: produtos e custos sem limite', 'Orçamentos em PDF', 'Clientes, pedidos, filamento e painel básico'] },
+    { nivel: 'premium', nome: 'Premium', linhas: ['Tudo do Básico', 'Gestão de vendas: recebimentos, despesas, lucro real, metas, cobrança e clientes avançados', 'Importar do fatiador (.gcode / .3mf): preenche tempo, gramas e material sozinho', 'Acesso pelo celular, MacBook e navegador, com sincronização na nuvem'] },
   ];
 }
 
 // ---------------------------------------------------------------- recursos por plano (FONTE ÚNICA)
-// Premium e Demo liberam tudo. O Básico não libera a "gestão de vendas" nem a importação do fatiador: estes 6 grupos. O resto (produtos, custos, aviso de reajuste, orçamentos + PDF,
+// Premium e Demo liberam tudo (inclusive a nuvem e o acesso pelo navegador). O Básico não libera a "gestão de vendas" nem a importação do fatiador: estes 6 grupos. O resto (produtos, custos, aviso de reajuste, orçamentos + PDF,
 // pedidos com situação simples, cadastro de clientes com histórico e anotações, filamento, painel básico, backup) é de todos os planos.
 const PLANOS_RECURSOS = {
   recebimentos: { nome: 'Recebimentos e contas a receber', desc: 'Registre entradas e pagamentos de cada pedido, veja quem ainda deve, o que está atrasado e gere recibo em PDF.',
@@ -53,7 +54,7 @@ const PLANOS_RECURSOS = {
 };
 // Quais recursos cada nível libera. Nível desconhecido já vira 'basico' em planoAtual(); sem licença (nivel nulo) não restringe (o app nem abre).
 const PLANOS_MATRIZ = {
-  demo: { recebimentos: true, financeiro: true, funil: true, clientes: true, gestao: true, fatiador: true, nuvem: false },
+  demo: { recebimentos: true, financeiro: true, funil: true, clientes: true, gestao: true, fatiador: true, nuvem: true },
   basico: { recebimentos: false, financeiro: false, funil: false, clientes: false, gestao: false, fatiador: false, nuvem: false },
   premium: { recebimentos: true, financeiro: true, funil: true, clientes: true, gestao: true, fatiador: true, nuvem: true },
 };
@@ -113,11 +114,11 @@ const PLANOS_TEXTO_LEITURA = 'Se o plano vencer ou for cancelado, o programa fic
 function planosCfg() { return (typeof PLANOS_CONFIG !== 'undefined' && PLANOS_CONFIG) ? PLANOS_CONFIG : { links: {}, precos: {}, suporteEmail: '' }; }
 function planoUrlOk(u) { return typeof u === 'string' && /^https:\/\/[^\s]+$/i.test(u.trim()); }
 const PLANOS_OPCOES = [
-  { chave: 'basico', titulo: 'Básico mensal', nivel: 'basico', desc: 'Calcular e orçar; PDF com a marca' },
-  { chave: 'premium', titulo: 'Premium mensal', nivel: 'premium', desc: 'Gestão de vendas; nuvem, celular e navegador; PDF sem a marca' },
-  { chave: 'basicoAnual', titulo: 'Básico anual', nivel: 'basico', desc: 'Calcular e orçar; PDF com a marca' },
-  { chave: 'premiumAnual', titulo: 'Premium anual', nivel: 'premium', desc: 'Gestão de vendas; nuvem, celular e navegador; PDF sem a marca' },
-  { chave: 'vitalicio', titulo: 'Premium vitalício', nivel: 'premium', desc: 'Pagamento único; gestão de vendas; nuvem, celular e navegador; PDF sem a marca' },
+  { chave: 'basico', titulo: 'Básico mensal', nivel: 'basico', desc: 'Calcular e orçar, clientes e pedidos' },
+  { chave: 'premium', titulo: 'Premium mensal', nivel: 'premium', desc: 'Gestão de vendas; nuvem, celular e navegador' },
+  { chave: 'basicoAnual', titulo: 'Básico anual', nivel: 'basico', desc: 'Calcular e orçar, clientes e pedidos' },
+  { chave: 'premiumAnual', titulo: 'Premium anual', nivel: 'premium', desc: 'Gestão de vendas; nuvem, celular e navegador' },
+  { chave: 'vitalicio', titulo: 'Premium vitalício', nivel: 'premium', desc: 'Pagamento único; gestão de vendas; nuvem, celular e navegador' },
 ];
 // Opções que o dono configurou (link https válido). Vazio = nenhuma → nenhum botão "Assinar" aparece.
 function planosLinksDisponiveis() {
@@ -170,6 +171,46 @@ async function planoJaAssinei() {
 }
 
 // Rótulo do botão principal da faixa/Sobre conforme a situação.
+// ---------------------------------------------------------------- fim do Demo: trava total
+// Demo vencido (o servidor/token disse que acabou) = programa travado por uma tela cheia. Só sobram: assinar, "já assinei", usar outra chave e exportar os dados (backup).
+function planoDemoTravado(p) { p = p || planoAtual(); return p.nivel === 'demo' && p.somenteLeitura && p.motivo !== 'sem_licenca'; }
+function planoTravaRender() {
+  let el = document.getElementById('demo-fim');
+  const travar = planoDemoTravado();
+  document.body.classList.toggle('demo-travado', travar);
+  if (!travar) { if (el) el.hidden = true; return; }
+  if (!el) {
+    el = document.createElement('div'); el.id = 'demo-fim'; el.className = 'demo-fim'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'demo-fim-t');
+    document.body.appendChild(el);
+  }
+  const p = planoAtual(); const link = planoTemLink(); const fim = p.fim ? ` em ${planosFim(p)}` : '';
+  el.innerHTML = `<div class="demo-fim-caixa">
+    <h2 id="demo-fim-t">Seu teste grátis terminou${planosEsc(fim)}</h2>
+    <p>Gostou? Assine um plano para continuar usando o ${planosEsc(planosProduto())} com tudo o que você já criou. Nada foi apagado: seus produtos, orçamentos e clientes continuam guardados e voltam assim que você assinar.</p>
+    <div class="demo-fim-acoes">
+      ${link ? '<button type="button" class="primary-btn" data-demofim="assinar">Assinar</button>' : ''}
+      <button type="button" class="ghost-btn" data-demofim="renovei">Já assinei, atualizar</button>
+      <button type="button" class="ghost-btn" data-demofim="chave">Usar outra chave</button>
+    </div>
+    <p class="hint">Quer levar os seus dados com você? Eles são seus.</p>
+    <div class="demo-fim-acoes"><button type="button" class="ghost-btn" data-demofim="exportar">Exportar meus dados (backup)</button></div>
+  </div>`;
+  el.hidden = false;
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest && e.target.closest('[data-demofim]'); if (!b) return;
+  const a = b.dataset.demofim;
+  if (a === 'assinar') planoAssinar('demofim');
+  else if (a === 'renovei') { b.disabled = true; try { await planoJaAssinei(); } finally { b.disabled = false; } }
+  else if (a === 'chave') { if (typeof licencaAbrirTela === 'function') licencaAbrirTela({ modo: 'trocar', onOk: () => planoAtualizarUI() }); }
+  else if (a === 'exportar') {
+    b.disabled = true;
+    try { const bk = await montarBackupCompleto(); baixarJson(bk, `backup_${nomePastaLocal().toLowerCase()}_${bkpHoje()}.json`); avisoToast('Backup exportado para a sua pasta de Downloads, com as fotos incluídas.', 'ok'); }
+    catch (err) { console.error('Exportação falhou', err); avisoToast('Não foi possível exportar o backup.', 'aviso'); }
+    finally { b.disabled = false; }
+  }
+});
+
 function planoRotuloAssinar(p) {
   if (p.somenteLeitura && p.motivo !== 'sem_licenca') return p.nivel === 'demo' ? 'Assinar' : 'Renovar';
   if (p.nivel === 'demo') return 'Assinar';
@@ -188,7 +229,7 @@ function planoTextoFaixa(p) {
   if (p.motivo === 'sem_licenca') return null;
   if (p.somenteLeitura) {
     const nome = p.nivel === 'demo' ? 'Teste grátis encerrado' : (p.motivo === 'revogada' ? 'Assinatura cancelada' : 'Assinatura vencida');
-    return { tom: 'vencida', forte: `${nome} — modo somente leitura.`, resto: 'Você pode ver e exportar tudo, mas não criar nem editar.' };
+    return p.nivel === 'demo' ? { tom: 'vencida', forte: `${nome}.`, resto: 'Assine para continuar; seus dados estão guardados.' } : { tom: 'vencida', forte: `${nome} — modo somente leitura.`, resto: 'Você pode ver e exportar tudo, mas não criar nem editar.' };
   }
   if (p.fim && p.diasRestantes != null && p.diasRestantes <= PLANOS_AVISO_DIAS) {
     if (p.nivel === 'demo') return { tom: 'aviso', forte: `Teste grátis: ${planosQuando(p)}`, resto: `(até ${planosFim(p)}). Seus dados ficam guardados.` };
@@ -199,41 +240,14 @@ function planoTextoFaixa(p) {
 // Mensagem completa (aviso ao tentar editar / Sobre).
 function planoMensagemLeitura(p, curta) {
   const fim = p.fim ? ` em ${planosFim(p)}` : '';
-  if (p.nivel === 'demo') return curta ? 'O teste grátis terminou: o programa está em modo somente leitura. Assine um plano para criar e editar.' : `Seu teste grátis terminou${fim}. O programa está em modo somente leitura: você pode ver tudo e exportar seus dados, mas não criar nem editar. Assine um plano para continuar — nada do que você criou é apagado.`;
+  if (p.nivel === 'demo') return curta ? 'O teste grátis terminou. Assine um plano para continuar; seus dados estão guardados.' : `Seu teste grátis terminou${fim}. O programa fica pausado até você assinar um plano; você ainda pode exportar seus dados. Nada do que você criou é apagado.`;
   if (p.motivo === 'revogada') return curta ? 'Licença cancelada: o programa está em modo somente leitura.' : 'Esta licença foi cancelada. O programa está em modo somente leitura: você pode ver tudo e exportar seus dados, mas não criar nem editar. Para regularizar, renove ou fale com o suporte.';
   return curta ? 'Assinatura vencida: o programa está em modo somente leitura. Renove para criar e editar.' : `Sua assinatura venceu${fim}. O programa está em modo somente leitura: você pode ver tudo e exportar seus dados, mas não criar nem editar. Renove para continuar — nada do que você criou é apagado.`;
 }
 
 // ---------------------------------------------------------------- limites do Demo
-function planoUsoAtual() {
-  const objs = (typeof state !== 'undefined' && state && state.objetos) ? state.objetos : [];
-  const orcs = (typeof state !== 'undefined' && state && state.orcamentos) ? state.orcamentos : [];
-  // Produtos de EXEMPLO (selo "Exemplo", gerados pelo programa) não contam; ao editar e salvar um exemplo ele passa a ser do aluno e entra na conta.
-  return { produtos: objs.filter((o) => !o.exemplo).length, orcamentos: orcs.length };
-}
-// 'produtos' | 'orcamentos' → true se o Demo já está no limite (não pode criar mais um).
-function planoLimiteAtingido(tipo) {
-  const p = planoAtual();
-  if (p.nivel !== 'demo' || p.somenteLeitura) return false;
-  const u = planoUsoAtual();
-  return tipo === 'produtos' ? u.produtos >= PLANOS_LIMITES_DEMO.MAX_PRODUTOS : u.orcamentos >= PLANOS_LIMITES_DEMO.MAX_ORCAMENTOS;
-}
-function planoMensagemLimite(tipo) {
-  const L = PLANOS_LIMITES_DEMO;
-  const o = tipo === 'produtos'
-    ? `Você chegou ao limite do teste grátis: ${L.MAX_PRODUTOS} produtos (os produtos de exemplo não contam).`
-    : `Você chegou ao limite do teste grátis: ${L.MAX_ORCAMENTOS} orçamento salvo.`;
-  return `${o} Para criar mais, assine um plano. Nada do que você já criou é apagado, e você pode continuar usando e editando o que já tem.`;
-}
-
-// Janela amigável quando o Demo chega no limite (produtos ou orçamentos). Só o botão "Assinar" aparece se o dono configurou um link.
-function planoAvisoLimite(tipo) {
-  if (typeof gModal !== 'function') { avisoToast(planoMensagemLimite(tipo), 'aviso'); return; }
-  const m = gModal('Limite do teste grátis', 480);
-  m.body.innerHTML = `<p>${planosEsc(planoMensagemLimite(tipo))}</p>`;
-  gBotao(m.footer, planoTemLink() ? 'Agora não' : 'Entendi', 'ghost-btn', m.fechar);
-  if (planoTemLink()) gBotao(m.footer, 'Assinar', 'primary-btn', () => { m.fechar(); planoAssinar('limite'); });
-}
+// O Demo NÃO tem mais limite de produtos ou orçamentos. As funções ficam só porque permissoes.js e guia.js ainda perguntam; sempre "não atingiu".
+function planoLimiteAtingido() { return false; }
 
 // ---------------------------------------------------------------- faixa do topo
 function atualizarFaixaPlano() {
@@ -275,6 +289,7 @@ function planoAtualizarUI() {
   if (typeof gestaoAtualizar === 'function') gestaoAtualizar();
   if (typeof renderConfigGestao === 'function') renderConfigGestao();
   if (typeof leituraAplicar === 'function') leituraAplicar();
+  planoTravaRender();
 }
 // Chamado por quem reavalia o token (licencaReverificar): só redesenha se algo mudou (virou vencido, mudou o nível, mudou o dia).
 function planoVerificarMudanca() { if (planoAssinaturaEstado() !== _planoUltimaAssinatura) planoAtualizarUI(); }
@@ -284,7 +299,7 @@ function planoSobreHtml() {
   const p = planoAtual();
   const link = planoTemLink();
   const sit = p.motivo === 'sem_licenca' ? 'Programa ainda não ativado.'
-    : p.somenteLeitura ? (p.nivel === 'demo' ? 'Teste grátis encerrado (somente leitura)' : (p.motivo === 'revogada' ? 'Cancelada (somente leitura)' : 'Vencida (somente leitura)'))
+    : p.somenteLeitura ? (p.nivel === 'demo' ? 'Teste grátis encerrado' : (p.motivo === 'revogada' ? 'Cancelada (somente leitura)' : 'Vencida (somente leitura)'))
       : 'Ativo';
   let validade = 'sem data de validade';
   if (p.fim) validade = `${planosFim(p)}${p.somenteLeitura ? '' : (p.diasRestantes === 0 ? ' (termina hoje)' : ` (${p.diasRestantes} ${planosPlural(p.diasRestantes, 'dia restante', 'dias restantes')})`)}`;

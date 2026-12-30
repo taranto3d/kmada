@@ -933,16 +933,16 @@ function bindConfigFields() {
 }
 
 // "Feito com Kmada" no PDF: nos planos Demo e Básico (e com o plano vencido) é obrigatório: o interruptor fica ligado e travado, com a explicação.
-// No Premium o aluno escolhe (padrão: desligado; o valor fica em orcamentoConfig.marcaPdfPremium, que o PDF só lê quando o plano é Premium em dia).
+// No Premium o aluno pode desligar (padrão: LIGADO; o valor fica em orcamentoConfig.marcaPdfPremium, que o PDF só lê quando o plano é Premium em dia).
 function atualizarControleMarcaPdf() {
   const el = document.getElementById('neg-rodape-marca'); const info = document.getElementById('neg-rodape-marca-info');
   if (!el || !state || !state.orcamentoConfig) return;
   const forcada = typeof planoMarcaPdfObrigatoria === 'function' ? planoMarcaPdfObrigatoria() : false;
   if (forcada) { el.checked = true; el.disabled = true; el.removeAttribute('data-leitura-off'); }
-  else { el.checked = state.orcamentoConfig.marcaPdfPremium === true; if (!leituraAtiva()) el.disabled = false; }
+  else { el.checked = state.orcamentoConfig.marcaPdfPremium !== false; if (!leituraAtiva()) el.disabled = false; }
   if (info) info.textContent = forcada
-    ? `Disponível no plano Premium. Nos planos Demo e Básico o PDF do orçamento sempre leva “Feito com ${PRODUTO.nome}” e o logo K, pequenos, no rodapé.`
-    : 'Plano Premium: você escolhe. Desligado, o PDF sai só com a marca do seu negócio.';
+    ? `Ligado. A opção de desligar fica no plano Premium.`
+    : 'Ligado por padrão. Desligue se preferir o PDF só com a marca do seu negócio.';
 }
 
 function renderConfigForm() {
@@ -953,7 +953,7 @@ function renderConfigForm() {
   NEGOCIO_CAMPOS.forEach(([id, path, tipo]) => {
     const el = document.getElementById(id);
     const v = state.orcamentoConfig[path];
-    if (tipo === 'chk') el.checked = path === 'marcaPdfPremium' ? v === true : v !== false; else el.value = v == null ? '' : v;
+    if (tipo === 'chk') el.checked = v !== false; else el.value = v == null ? '' : v;
   });
   atualizarControleMarcaPdf();
   const pk = document.getElementById('neg-pixchave');

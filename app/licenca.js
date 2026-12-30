@@ -508,10 +508,9 @@ function licencaAbrirTela(o) {
     verificando: 'Verificando a sua licença…',
   };
   licQ('lic-sub').textContent = subs[m] || subs.ativar;
-  const L = typeof PLANOS_LIMITES_DEMO !== 'undefined' ? PLANOS_LIMITES_DEMO : { DIAS: 7, MAX_ORCAMENTOS: 1, MAX_PRODUTOS: 5 };
-  const prod = (typeof PRODUTO !== 'undefined' && PRODUTO.nome) || 'Kmada';
+  const L = typeof PLANOS_LIMITES_DEMO !== 'undefined' ? PLANOS_LIMITES_DEMO : { DIAS: 7 };
   licQ('lic-op-demo').textContent = `Testar grátis por ${L.DIAS} dias`;
-  licQ('lic-demo-txt').textContent = `Experimente por ${L.DIAS} dias, sem pagar: até ${L.MAX_ORCAMENTOS} orçamento e ${L.MAX_PRODUTOS} produtos, e o PDF sai com a marca ${prod}. Enviamos a sua chave de teste para o e-mail abaixo.`;
+  licQ('lic-demo-txt').textContent = `Experimente por ${L.DIAS} dias, sem pagar, com todos os recursos do programa. Enviamos a sua chave de teste para o e-mail abaixo.`;
   licencaEscolherOpcao('chave', true);
   licencaMostrarMsg(o.mensagem || '', 'erro');           // depois de escolherOpcao (que limpa a mensagem)
   if (m === 'verificando') licQ('lic-rodape').textContent = '';

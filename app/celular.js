@@ -29,7 +29,8 @@
     celularInstalarLeitura();
     let p = null; try { p = celularPlanoReal(); } catch (e) { p = null; }
     if (!p || !p.nivel || p.motivo === 'aceite') return;
-    const ok = p.nivel === 'premium' && !p.somenteLeitura;
+    if (p.nivel === 'demo' && p.somenteLeitura) { if (gate) { gate.remove(); gate = null; } if (faixa) { faixa.remove(); faixa = null; } return; }   // fim do teste: quem trava é a tela de fim do Demo (planos.js)
+    const ok = (p.nivel === 'premium' || p.nivel === 'demo') && !p.somenteLeitura;       // o teste grátis libera tudo do Premium, inclusive o celular
     if (ok) {
       if (gate) { gate.remove(); gate = null; } if (faixa) { faixa.remove(); faixa = null; }
       if (leitura) { leitura = false; if (typeof planoAtualizarUI === 'function') planoAtualizarUI(); }
@@ -70,7 +71,7 @@
     const onb = document.getElementById('onboarding'); if (!onb || onb.hidden) return;
     if (localCfg && localCfg.nuvem && localCfg.nuvem.chave) { boasVindasFeito = true; return; }
     let p = null; try { p = planoAtual(); } catch (e) { return; }
-    if (!p || p.nivel !== 'premium' || p.somenteLeitura) return;
+    if (!p || (p.nivel !== 'premium' && p.nivel !== 'demo') || p.somenteLeitura) return;
     boasVindasFeito = true;
     boasVindas = document.createElement('div'); boasVindas.className = 'celular-gate celular-boas'; boasVindas.style.zIndex = '200'; boasVindas.setAttribute('role', 'dialog');
     boasVindas.innerHTML = `<div class="celular-gate-card"><h2>Você já usa o Kmada no <span data-pc>computador</span>?</h2>
@@ -182,7 +183,7 @@
     let sec = document.getElementById('cfg-avisos');
     const esconder = () => { if (sec) sec.hidden = true; const c = document.querySelector('.g-chip[data-goto="cfg-avisos"]'); if (c) c.hidden = true; };
     let p = null; try { p = celularPlanoReal(); } catch (e) { p = null; }
-    const premium = !!(p && p.nivel === 'premium' && !p.somenteLeitura);
+    const premium = !!(p && (p.nivel === 'premium' || p.nivel === 'demo') && !p.somenteLeitura);
     if (!premium || (localCfg && localCfg.licenca && !localCfg.licenca.token)) return esconder();
     const suporta = avSuporta();
     if (!suporta && !(avIOS && !avInstalado())) return esconder();
@@ -225,7 +226,7 @@
   async function avCiclo() {
     try {
       let p = null; try { p = celularPlanoReal(); } catch (e) { p = null; }
-      if (p && p.nivel === 'premium' && !p.somenteLeitura && avSuporta() && localCfg && localCfg.licenca && localCfg.licenca.token) { await avServidor(false); avManter(); }
+      if (p && (p.nivel === 'premium' || p.nivel === 'demo') && !p.somenteLeitura && avSuporta() && localCfg && localCfg.licenca && localCfg.licenca.token) { await avServidor(false); avManter(); }
       avRender(false);
     } catch (e) { /* ignora */ }
   }

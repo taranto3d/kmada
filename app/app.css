@@ -1215,3 +1215,12 @@ body.somente-leitura :is(#btn-novo-objeto, #btn-novo-objeto-2, #btn-carregar-exe
 .acesso-web-qr small { display: block; margin-top: 6px; color: var(--texto-suave, var(--muted, #667)); font-size: .8rem; }
 .acesso-web-info { flex: 1 1 320px; min-width: 0; }
 .acesso-web-passos { margin: 12px 0 10px 18px; padding: 0; line-height: 1.55; }
+
+/* ---- Fim do teste grátis: tela cheia que trava o programa (planos.js → planoTravaRender) ---- */
+.demo-fim { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(15, 20, 30, .92); overflow: auto; }
+.demo-fim[hidden] { display: none; }
+.demo-fim-caixa { max-width: 520px; width: 100%; background: var(--card, #fff); color: var(--texto, #1a1f2b); border-radius: 14px; padding: 26px 24px; box-shadow: 0 20px 60px rgba(0, 0, 0, .45); }
+.demo-fim-caixa h2 { margin: 0 0 10px; font-size: 21px; }
+.demo-fim-caixa p { margin: 0 0 14px; line-height: 1.5; }
+.demo-fim-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+body.demo-travado { overflow: hidden; }

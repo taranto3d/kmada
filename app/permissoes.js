@@ -5,18 +5,18 @@
 // clientes, modelos de mensagem, produtos, configurações...) passa por guardaEdicao() antes de mexer no estado:
 //
 //     if (!guardaEdicao()) return;                    // bloqueado: já mostrou o aviso ao usuário
-//     if (!guardaEdicao('novo_produto')) return;      // ação que cria algo novo: também confere o limite do Demo
+//     if (!guardaEdicao('novo_produto')) return;      // ação que cria algo novo: (o Demo não tem mais limite; o nome da ação fica por compatibilidade)
 //
 // Quem decide é planoAtual() (licenca.js, a partir do token assinado do servidor):
 //   - plano vencido, cancelado/revogado ou Demo vencido  -> SOMENTE LEITURA: nada é criado, editado ou excluído;
-//   - Demo ativo                                          -> edita à vontade, mas no máximo 1 orçamento e 5 produtos (ações 'novo_orcamento' / 'novo_produto');
+//   - Demo ativo                                          -> edita à vontade, sem limite (tudo do Premium). Demo vencido: o programa trava com a tela de fim do teste (planos.js → planoTravaRender);
 //   - Básico / Premium em dia                             -> tudo liberado.
 // Em somente leitura continuam liberados (não passam por aqui, porque não alteram os dados do aluno): ver e buscar/filtrar tudo,
 // abrir/gerar PDFs de orçamentos e recibos que já existem, copiar mensagens, exportar CSV, exportar backup e "Fazer backup agora",
 // abrir a pasta dos dados. Veja a tabela completa "ações × plano" em CHANGELOG-APP-V5.md.
 //   - podeEditar(acao)         -> true/false: pode gravar dados agora?
 //   - motivoBloqueioEdicao()   -> texto do aviso quando está bloqueado
-//   - avisoBloqueioEdicao()    -> como o aviso aparece (notificação discreta com botão Renovar/Assinar, ou janela do limite do Demo)
+//   - avisoBloqueioEdicao()    -> como o aviso aparece (notificação discreta com botão Renovar/Assinar)
 // ============================================================
 
 function leituraAtiva() {
@@ -35,8 +35,6 @@ function podeEditar(acao) {
 function motivoBloqueioEdicao(acao) {
   const p = typeof planoAtual === 'function' ? planoAtual() : null;
   if (p && p.somenteLeitura) return p.motivo === 'sem_licenca' ? 'O programa ainda não está ativado.' : planoMensagemLeitura(p, true);
-  if (acao === 'novo_produto') return planoMensagemLimite('produtos');
-  if (acao === 'novo_orcamento') return planoMensagemLimite('orcamentos');
   return 'Esta versão está em modo somente leitura: não é possível criar, editar ou excluir dados.';
 }
 
@@ -72,8 +70,6 @@ function avisoToast(texto, tipo, botao) {
 
 function avisoBloqueioEdicao(texto, acao) {
   const p = typeof planoAtual === 'function' ? planoAtual() : null;
-  const limite = acao === 'novo_produto' ? 'produtos' : acao === 'novo_orcamento' ? 'orcamentos' : null;
-  if (limite && p && !p.somenteLeitura && typeof planoLimiteAtingido === 'function' && planoLimiteAtingido(limite) && typeof planoAvisoLimite === 'function') { planoAvisoLimite(limite); return; }
   const botao = (p && typeof planoTemLink === 'function' && planoTemLink() && p.motivo !== 'sem_licenca')
     ? { texto: typeof planoRotuloAssinar === 'function' ? planoRotuloAssinar(p) : 'Renovar', fn: () => planoAssinar('aviso') } : null;
   avisoToast(texto, 'aviso', botao);

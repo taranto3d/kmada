@@ -30,9 +30,11 @@ function defaultOrcamentoConfig() {
     // Produção (estimativa de prazos)
     impressorasAtivas: 1, horasPorDia: HORAS_DIA_PADRAO,
     // Linha discreta "Feito com <produto>" (+ logo K) no rodapé do PDF. Demo e Básico: SEMPRE (obrigatório, não depende deste campo).
-    // Premium: o aluno escolhe com marcaPdfPremium (padrão: desligado). `rodapeMarca` é o campo antigo (versões até a v4), mantido só por compatibilidade com backups.
+    // Premium: o aluno pode desligar com marcaPdfPremium (padrão: LIGADO). `rodapeMarca` é o campo antigo (versões até a v4), mantido só por compatibilidade com backups.
+    // marcaPdfV = versão da regra: 2 = padrão ligado (quem veio da regra antiga, padrão desligado, é religado uma única vez em orcamentoGarantirEstrutura).
     rodapeMarca: true,
-    marcaPdfPremium: false,
+    marcaPdfPremium: true,
+    marcaPdfV: 2,
   };
 }
 
@@ -43,7 +45,9 @@ function garantirOrcamentoState(ts) {
   if (!Array.isArray(ts.pedidos)) ts.pedidos = [];
   if (!ts.filamento || typeof ts.filamento !== 'object') ts.filamento = {};
   if (!ts.filamento.disponivel || typeof ts.filamento.disponivel !== 'object') ts.filamento.disponivel = {};
-  ts.orcamentoConfig = Object.assign(defaultOrcamentoConfig(), ts.orcamentoConfig || {});
+  const antigo = ts.orcamentoConfig || {};
+  ts.orcamentoConfig = Object.assign(defaultOrcamentoConfig(), antigo);
+  if (antigo.marcaPdfV !== 2) { ts.orcamentoConfig.marcaPdfPremium = true; ts.orcamentoConfig.marcaPdfV = 2; }   // regra antiga (padrão desligado): liga uma vez; depois a escolha do Premium vale
 }
 
 let orcEditandoId = null;   // null = orçamento novo
@@ -562,10 +566,10 @@ async function orcLogoParaPdf() {
   return { data: cv.toDataURL(png ? 'image/png' : 'image/jpeg', 0.92), tipo: png ? 'PNG' : 'JPEG', w: cv.width, h: cv.height };
 }
 
-// Marca "Feito com <produto>" no rodapé do PDF: Demo, Básico e plano vencido SEMPRE; Premium só se o aluno ligar (marcaPdfPremium).
+// Marca "Feito com <produto>" no rodapé do PDF: Demo, Básico e plano vencido SEMPRE; Premium: ligada por padrão, só sai se o aluno desligar (marcaPdfPremium).
 function orcMostrarMarcaKmada() {
   const obrigatoria = typeof planoMarcaPdfObrigatoria === 'function' ? planoMarcaPdfObrigatoria() : true;
-  return obrigatoria || (state.orcamentoConfig || {}).marcaPdfPremium === true;
+  return obrigatoria || (state.orcamentoConfig || {}).marcaPdfPremium !== false;
 }
 // Logo K pequeno (images/marca-k.png) reduzido para 96 px: o PDF continua leve (~4 KB a mais). null se a imagem não carregar (a linha de texto sai assim mesmo).
 let _orcMarcaKCache;
