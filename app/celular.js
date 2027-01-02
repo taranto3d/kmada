@@ -7,6 +7,34 @@
 //  - Avisos de "assinatura vencendo" (notificação push sem conteúdo; o texto é montado pelo service worker).
 // ============================================================
 (function () {
+  // ---------- QR do computador: o endereço chega como .../app/#k=CHAVE. Lemos a chave, apagamos do endereço (o # nunca vai para servidor nenhum)
+  // e deixamos o campo da ativação já preenchido. Só preenche; quem toca em "Ativar" é a pessoa. Formato estranho é ignorado.
+  let chaveQr = '';
+  try {
+    const m = /[#&]k=([A-Za-z0-9%-]{10,100})/.exec(location.hash || '');
+    if (m) { const c = decodeURIComponent(m[1]).toUpperCase(); if (/^[A-Z0-9-]{10,80}$/.test(c)) chaveQr = c; }
+    if (/[#&]k=/.test(location.hash || '')) history.replaceState(null, '', location.pathname + location.search);
+  } catch (e) { chaveQr = ''; }
+  function celularQrDica() { const sub = document.getElementById('lic-sub'); if (sub) sub.textContent = 'Chave preenchida pelo QR code. Toque em Ativar.'; }
+  if (chaveQr && typeof licencaAbrirTela === 'function') {
+    const abrirOriginal = licencaAbrirTela;
+    licencaAbrirTela = function (o) {
+      o = o || {};
+      const usar = chaveQr && (o.modo || 'ativar') === 'ativar' && !o.prefill;
+      if (usar) o = Object.assign({}, o, { prefill: chaveQr, semDemo: true });
+      const r = abrirOriginal.call(this, o);
+      if (usar) { chaveQr = ''; celularQrDica(); }
+      return r;
+    };
+    // se a tela de ativação já estiver aberta (a ordem de carregamento pode variar), preenche agora
+    let tentativas = 0;
+    const espera = setInterval(() => {
+      if (!chaveQr || ++tentativas > 40) { clearInterval(espera); return; }
+      const tela = document.getElementById('licenca-tela'), campo = document.getElementById('lic-chave');
+      if (tela && !tela.hidden && campo && !campo.value.trim() && !document.getElementById('lic-ativar').hidden) { campo.value = chaveQr; chaveQr = ''; celularQrDica(); clearInterval(espera); }
+    }, 500);
+  }
+
   // ---------- Premium
   // Sem Premium (nunca teve): tela de bloqueio. Com dados no aparelho (venceu/cancelou): SOMENTE LEITURA + exportar (os dados são do usuário).
   let gate = null, faixa = null, leitura = false, origPlano = null;

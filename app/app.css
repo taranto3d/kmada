@@ -1224,3 +1224,5 @@ body.somente-leitura :is(#btn-novo-objeto, #btn-novo-objeto-2, #btn-carregar-exe
 .demo-fim-caixa p { margin: 0 0 14px; line-height: 1.5; }
 .demo-fim-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
 body.demo-travado { overflow: hidden; }
+.acesso-web-qr .ghost-btn { margin-top: 8px; }
+.acesso-web-qr .acesso-web-aviso { max-width: 190px; margin: 6px auto 0; font-size: .75rem; }
